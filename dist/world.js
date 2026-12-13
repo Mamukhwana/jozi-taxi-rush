@@ -5,6 +5,7 @@ import {strikeScene} from './strike.js'
 import {applyFitment} from './fitment.js'
 import {clearWashCamera,wash,showDirt} from './wash.js'
 import {walkingView} from './walking.js'
+import {insuranceFleet} from './insurance.js'
 import {towingScene} from './towing.js'
 import {showDamage} from './damage.js'
 import {createBlock,updateBlock} from './jmpd.js'
@@ -182,6 +183,7 @@ export class World{
     this.rivalView=rivalView(scene,cpu)
     this.walkView=walkingView(scene,cpu)
     this.towing=towingScene(scene,cpu)
+    this.insurance=insuranceFleet(scene,cpu,c=>this.makeCar(c),this.spares)
     this.roadblock=createBlock()
     this.shadow(this.roadblock.userData.car,'quest',false)
     scene.add(this.roadblock)
@@ -473,6 +475,7 @@ export class World{
       cam.fov=clamp(2*Math.atan(.286745*framing/zoom)*180/Math.PI,17,116)
     }
     this.walkView(game,cam,dt)
+    this.insurance(game,dt)
     this.towing(game,cam,dt)
     if(game.washing){
       hero.visible=true

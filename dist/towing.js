@@ -356,6 +356,14 @@ export function towingScene(scene,cpu){
     cable.position.copy(a).lerp(b,.5)
     dir.subVectors(b,a);cable.scale.y=dir.length()
     if(cable.visible)cable.quaternion.setFromUnitVectors(up,dir.normalize())
+    // The insurer has its own truck. The driving camera never changes.
+    if(game.insured){
+      const travel=game.departure||0
+      lane.position.x+=s*travel;lane.position.z-=c*travel
+      hero.position.x+=s*travel;hero.position.z-=c*travel
+      last=t
+      return
+    }
     // Follow the operation from the open side of the street. Include more
     // height for a portrait viewport while keeping the tyres in frame.
     const narrow=clamp((1.36-cam.aspect)/.91,0,1)

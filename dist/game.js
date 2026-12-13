@@ -13,7 +13,7 @@ import {catalogue,garageLayout,installGallery} from './gallery.js'
 import {rimNames,dropNames} from './fitment.js'
 import {toggleWalk,canEnter} from './walking.js'
 import {wash,inWash} from './wash.js'
-import {Voices} from './voices.js'
+import {Voices,cabinLanguages} from './voices.js'
 import {soundPanel} from './radio.js'
 import {taxiNames,baseTaxi} from './variants.js'
 import {clockText,shifts,peak,passengerCount} from './time.js'
@@ -38,10 +38,14 @@ const money=n=>(n<0?'−':'')+'R'+Math.abs(Math.round(n)).toLocaleString('en-ZA'
 const driver=makeDriver(read,store),data=driver.d,boss=empire(driver)
 const playStats=activity(data)
 const voices=new Voices(audio,stereo,caption)
+voices.language=read('voiceLanguage')||'mix'
+voices.translate=read('voiceTranslation')!=='off'
+voices.next=Math.max(0,Number(read('voiceIndex'))||0)%cabinLanguages.length
 let captionUntil=0,period=Number(read('period')??2),sent=null
 if(!shifts[period])period=2
 function caption(speaker,text,seconds){
   set('speaker',speaker);set('line',text)
+  if(speaker)store('voiceIndex',voices.next%cabinLanguages.length)
   captionUntil=(game?.time||0)+(seconds||0)
 }
 function volume(n){
@@ -594,11 +598,28 @@ function showBreak(){
   show('rest',!!choice)
   if(choice)set('rest',(touch()?'':'T  ·  ')+choice)
 }
+function cabinMenu(){
+  const options=[{code:'mix',name:'All 11 languages'},...cabinLanguages]
+  const current=options.find(o=>o.code===voices.language)||options[0]
+  openPanel('cabinPanel','Cabin voices',
+    '<p>Meet Sibusiso Dlamini, your isiZulu-speaking driver from Durban. He now drives the Bree–MTN route in Jozi.</p>'+
+    '<p>Conversations start once passengers are seated. Choose a language or let the cabin rotate through all eleven.</p>'+
+    '<div class="languages">'+options.map(o=>'<button type="button" data-lang="'+o.code+'" aria-pressed="'+(o===current)+'">'+o.name+'</button>').join('')+'</div>'+
+    '<p class="voiceNote">Local device voices where available. Offline speech is synthetic and pronunciation varies.</p>',
+    [['Resume',play],['English subtitles · '+(voices.translate?'On':'Off'),()=>{voices.translate=!voices.translate;store('voiceTranslation',voices.translate?'on':'off');cabinMenu()}]],
+    'Sibusiso Dlamini   /   Johannesburg')
+  for(const b of dialog.querySelectorAll('[data-lang]'))b.onclick=()=>{
+    voices.language=b.dataset.lang;store('voiceLanguage',voices.language)
+    if(voices.language==='mix')voices.next=0
+    voices.due=1
+    for(const k of dialog.querySelectorAll('[data-lang]'))k.setAttribute('aria-pressed',String(k===b))
+  }
+}
 function pause(){
   if(mode!=='driving')return
   if(game.towing||game.washing)return openPanel('pause','Paused','<p>'+ (game.towing?'Roadside recovery':'Taxi wash')+' in progress</p>',[['Resume',play]])
   openPanel('pause',game.free?'Free roam':'Shift paused','<p>'+game.target.name+'  ·  '+clockText(game.minutes)+'  ·  '+money(data.wallet)+' in wallet</p><p id="graphicsNote">'+graphicsNote()+'</p>',[
-    ['Resume',play],...(breakChoice(game)?[[breakChoice(game),takeBreak]]:[]),['Driver profile',career],['Scoreboard',board],['Graphics · '+graphics,cycleGraphics],['Sound system',musicPanel],
+    ['Resume',play],...(breakChoice(game)?[[breakChoice(game),takeBreak]]:[]),['Driver profile',career],['Scoreboard',board],['Graphics · '+graphics,cycleGraphics],['Sound system',musicPanel],['Cabin voices',cabinMenu],
     ...(!game.hold&&!game.walker?[[game.damage?'Repair or tow':'Toyota Service',()=>game.damage?breakdown():routeTo(workshop)],['Taxi wash',()=>routeTo(wash)],['Change taxi',garage],['Shift time',shiftTime],['Destinations',roamMenu],['Reset taxi',()=>{reset();play()}]]:[]),
     ...(!game.walker?[['Photo mode',photoMode]]:[]),...(game.free?[['Return to studio',()=>{goHome();sesStudio.open()}]]:[]),['Route map',routeMap],['How to play',help],[game.free?'Start shift':'Restart shift',()=>start()],['Main menu',goHome]
   ],game.roam?'Johannesburg':'Stop '+(game.index+1)+' of '+stops.length)
@@ -718,7 +739,7 @@ function event(e){
   if(e.name==='police')notify(e.text,3)
   if(e.name==='marshal'){voices.marshal(e.clip,e.text,e.road);if(muted)caption('Marshal · '+e.road,e.text,4.2)}
   if(e.name==='slide'||e.name==='latch')audio.slide(e.name==='latch')
-  if(e.name==='crash'){audio.crash(e.strength);notify('Collision · '+game.damage+'% damage · Tap condition to tow or repair',3)}
+  if(e.name==='crash'){audio.crash(e.strength);notify(game.damage+'% damage · '+(e.insured?'Insurance is towing the other vehicle':'Tap condition to tow or repair'),3)}
   if(e.name==='recover')notify('Taxi back on the road',1.4)
   if(e.name==='stop'){
     offerBreak(game,e)

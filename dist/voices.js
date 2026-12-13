@@ -1,3 +1,4 @@
+import {dialogues} from './cabin-za.js'
 // Original dialogue recorded offline with Piper. See voices.txt.
 // Cue fields are MP3 start in seconds, duration, pan, seat and subtitle.
 // Each cue includes a little silence to allow for codec priming.
@@ -37,25 +38,29 @@ const streetCues={
 }
 export const streetLines=Object.freeze(Object.fromEntries(
   Object.entries(streetCues).map(([clip,rows])=>[clip,rows[0][4]])))
+const english={name:'English',code:'en',rows:lines.window}
+export const cabinLanguages=[...dialogues.slice(0,10),english]
 const pickups=[null,'front','forty','seat','twenty','bree']
 const conversations=['fifty','window','bag','traffic','hold','change','phone','fare','space']
 
 export class Voices {
   constructor(audio,stereo,caption){
     this.audio=audio;this.stereo=stereo;this.caption=caption
-    this.due=0;this.retry=0;this.cycle=[];this.streetPack={retry:0}
+    this.due=0;this.retry=0;this.cycle=[];this.streetPack={retry:0};this.za={retry:0};this.next=0
+    this.language='mix';this.translate=true
   }
 
   preload(){
     if(this.audio.unavailable)return Promise.resolve()
-    if(!this.audio.c)return Promise.allSettled([this.recording(this),this.recording(this.streetPack)])
+    if(!this.audio.c)return Promise.allSettled([this.recording(this),this.recording(this.streetPack),this.recording(this.za)])
     this.prepare()
     this.prepare(this.streetPack)
-    return Promise.all([this.pending,this.streetPack.pending])
+    this.prepare(this.za)
+    return Promise.all([this.pending,this.streetPack.pending,this.za.pending])
   }
 
   recording(pack){
-    const url=pack===this?new URL('./voices.mp3',import.meta.url):new URL('./street-voices.mp3',import.meta.url)
+    const url=pack===this.za?new URL('./cabin-za.mp3',import.meta.url):pack===this?new URL('./voices.mp3',import.meta.url):new URL('./street-voices.mp3',import.meta.url)
     return pack.encoded??=Promise.resolve()
       .then(()=>fetch(url,{signal:globalThis.AbortSignal?.timeout?.(12000)}))
       .then(r=>{if(!r.ok)throw Error('Voice recording unavailable');return r.arrayBuffer()})
@@ -75,6 +80,10 @@ export class Voices {
   }
 
   disconnect(){
+    if(this.utterance){
+      this.utterance=null
+      globalThis.speechSynthesis?.cancel()
+    }
     const src=this.src
     if(!src)return
     this.src=null
@@ -93,18 +102,35 @@ export class Voices {
 
   speak(){
     const turn=this.exchange
-    const [offset,duration,pan,who,sub]=turn.lines[turn.n++]
+    const [offset,duration,pan,who,sub,englishText]=turn.lines[turn.n++]
     const {c,city}=this.audio
-    const buffer=turn.street?this.streetPack.buffer:this.buffer
+    const buffer=turn.za?this.za.buffer:turn.street?this.streetPack.buffer:this.buffer
     // Leave a little space for a reply. Hang the final caption longer for
     // a radio instruction without holding down the music after it ends.
     turn.left=Math.max(.98,duration+.19)
     const hold=turn.n<turn.lines.length?turn.left:Math.max(turn.left,turn.marshal?4.6:2.05)
-    this.caption(turn.label||who,turn.text||sub,hold)
+    const label=turn.language?who+' · '+turn.language.name:turn.label||who
+    const translation=englishText&&this.translate?'\n'+englishText:''
+    this.caption(label,(turn.text||sub)+translation,Math.max(hold,translation?2.7:0))
     turn.until=0
-    if(!c||!city||!buffer||c.state==='suspended')return
+    if(!c||!city||c.state==='suspended')return
     try{
       this.disconnect()
+      // Prefer a matching installed voice. Never send dialogue to a network TTS service.
+      if(turn.za&&!turn.fallback&&globalThis.speechSynthesis){
+        const voice=speechSynthesis.getVoices().find(v=>v.localService&&v.lang.toLowerCase().split(/[-_]/)[0]===turn.language.code)
+        if(voice&&!speechSynthesis.speaking&&!speechSynthesis.pending){
+          const u=new SpeechSynthesisUtterance(sub)
+          u.voice=voice;u.lang=voice.lang;u.pitch=who==='Sibusiso'?.82:pan<0?1.05:.96
+          this.utterance=u;turn.deadline=Math.max(duration+2,5)
+          u.onend=()=>{if(this.utterance===u)this.utterance=null}
+          u.onerror=()=>{if(this.utterance===u){this.utterance=null;turn.failed=true}}
+          this.stereo.duck(.25);this.speaking=true
+          speechSynthesis.speak(u)
+          return
+        }
+      }
+      if(!buffer)return
       const src=this.src=c.createBufferSource()
       src.buffer=buffer
       if(!this.gain){
@@ -163,15 +189,21 @@ export class Voices {
   tick(game,dt){
     if(game!==this.game){
       if(this.game&&!this.exchange?.street)this.stop()
-      this.game=game;this.leg=-1;this.cycle=[]
+      this.game=game;this.leg=-1;this.cycle=[];this.welcome=true
     }
     if(this.audio.muted||this.audio.running===false||!game||game.done){
       this.stop();return
     }
+    this.za.retry-=dt;this.prepare(this.za)
     this.retry-=dt;this.streetPack.retry-=dt
     this.prepare();this.prepare(this.streetPack)
     const hasPassengers=game.board>0&&!game.hold&&!game.walker&&!game.washing&&!game.towing
-    if(!hasPassengers&&this.exchange&&!this.exchange.marshal&&!this.exchange.street)this.stop()
+    if(!hasPassengers&&this.exchange&&!this.exchange.marshal&&!this.exchange.street&&!this.exchange.driver)this.stop()
+    if(this.welcome&&!this.exchange&&!game.walker&&!game.towing&&!game.washing&&!game.hold&&!game.patrol?.active&&game.time>=.6&&this.za.buffer){
+      this.welcome=false
+      this.exchange={driver:true,za:true,language:dialogues[0],lines:dialogues[0].rows.slice(0,1),n:0}
+      this.speak();return
+    }
     if(hasPassengers&&this.leg!==game.index){
       this.leg=game.index;this.pickup=pickups[this.leg]
       this.called=false;this.due=1.6
@@ -184,7 +216,12 @@ export class Voices {
         if(turn.waiting&&this.streetPack.pending)return
         turn.waiting=0;this.speak();return
       }
+      if(this.utterance&&(turn.deadline-=dt)<=0){this.disconnect();turn.failed=true}
+      if(turn.failed){
+        turn.failed=false;turn.fallback=true;turn.n--;this.speak();return
+      }
       turn.left-=dt
+      if(this.utterance)return
       // The AudioContext runs independently of slow display frames.
       if(turn.until&&this.audio.c?.state==='running'){
         if(this.audio.c.currentTime<turn.until)return
@@ -195,7 +232,7 @@ export class Voices {
       this.speaking=false;this.exchange=null
       return
     }
-    if(!hasPassengers||game.patrol?.active||game.near)return
+    if(!hasPassengers||game.patrol?.active||game.near||this.za.pending)return
     // Only call for the next stop when it's actually on the approach.
     // The regular chatter is spaced out and shuffled without repeats.
     const approach=game.nav?.len<70&&game.nav?.len>19&&game.service?.off>0
@@ -212,8 +249,15 @@ export class Voices {
       }
     }
     if(!name)return
-    this.due=20+Math.random()*7
-    this.exchange={lines:lines[name],n:0,marshal:false}
+    this.due=13+Math.random()*5
+    const fixed=cabinLanguages.find(d=>d.code===this.language)
+    const language=approach?(fixed||dialogues[10+this.leg%2]):fixed||cabinLanguages[this.next++%cabinLanguages.length]
+    const za=language.code!=='en'
+    const rows=za?(language===dialogues[0]?(this.greeted?dialogues[10].rows:language.rows.slice(1)):language.rows):lines[name]
+    if(language===dialogues[0])this.greeted=true
+    // A single passenger may speak with the driver, but cannot answer themself.
+    const solo=game.board===1&&!rows.some(r=>r[3]==='Sibusiso')
+    this.exchange={lines:solo?rows.slice(0,1):rows,language,za,n:0,marshal:false}
     this.speak()
   }
 }

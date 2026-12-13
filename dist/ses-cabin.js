@@ -409,6 +409,15 @@ function driverDetail(b){
   box(.504,1.695,-1.678,.024,.006,.005,0x272524)
   oval(.504,1.651,-1.662,.024,.018,.023,0x794531)
   oval(.504,1.627,-1.665,.023,.006,.005,0x4f2a24)
+  // Sibusiso's short beard, moustache, silver temple hinge and polo trim.
+  oval(.504,1.601,-1.643,.042,.019,.023,0x241b1b)
+  for(const side of [-1,1]){
+    link([.504+side*.026,1.604,-1.648],[.504+side*.064,1.63,-1.611],.012,0x281e1c)
+    link([.504+side*.065,1.629,-1.611],[.504+side*.084,1.681,-1.574],.008,0x251c1b)
+    link([.504+side*.002,1.642,-1.667],[.504+side*.028,1.636,-1.663],.0055,0x241919)
+    oval(.504+side*.074,1.702,-1.666,.004,.003,.003,0xc7b389)
+    link([.504+side*.077,1.519,-1.592],[.504+side*.039,1.462,-1.658],.004,0xecba49)
+  }
   // Cap crown, rear strap and adjusting clasp.
   oval(.504,1.779,-1.546,.111,.071,.132,0x222631)
   oval(.504,1.761,-1.549,.108,.027,.123,0x181c24)
@@ -567,6 +576,8 @@ export function fitSesCabin(root){
   const driver=new T.Mesh(kit.driver,original.material)
   original.material=kit.fabric
   driver.name='Driver'
+  driver.userData.character='Sibusiso Dlamini'
+  driver.userData.language='zu-ZA'
   driver.receiveShadow=true
   root.add(dashboard,wheel,driver)
   const drive=root.userData.drive

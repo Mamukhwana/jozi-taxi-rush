@@ -33,3 +33,10 @@ Nobuyuki Morioka, Michiel Bacchiani, Yu Zhang, Wei Han and Ankur Bapna.
 LibriTTS-R, a restored multi-speaker text-to-speech corpus, 2023.
 https://www.openslr.org/141/
 https://creativecommons.org/licenses/by/4.0/
+
+Cabin update — the additional South African passenger and driver phrases
+use on-device speech when a suitable local voice is available. Bundled
+fallback clips were synthesised with eSpeak NG offline. Setswana and
+Afrikaans use their respective synthesis rules. The other offline voices
+use phonetic approximations and are not recordings of native speakers.
+Sibusiso Dlamini is a fictional character.

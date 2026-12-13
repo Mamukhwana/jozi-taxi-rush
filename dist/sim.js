@@ -2,7 +2,7 @@ import {hailsFor} from './hails.js'
 import {stepWalk} from './walking.js'
 import {Patrol} from './marshal.js'
 import {shifts,serviceFor,visitFor,slideAt} from './time.js'
-import {topSpeed,X,Z,lanes,nodes,stops,clamp,dist,rng,lights,freshTaxi,drive,route,recover} from './roads.js'
+import {X,Z,lanes,nodes,stops,clamp,dist,rng,lights,freshTaxi,drive,route,recover} from './roads.js'
 const palette=[0xeeeeee,0xfdfbf6,0xbec3c7,0x737f84,0x243248,0x961b23,0xdcc8a1,0x22252d,0x137098,0xc8cace,0xeeeae6]
 const kinds=['taxi','sedan','hatch','bakkie','taxi','suv','sedan','hatch','taxi','hatch','sedan']
 // Keep the lane random sequence stable between releases. Model choice uses
@@ -89,6 +89,7 @@ function fleet(seed,p,minutes=660){
     let c=line.reserve.pop()
     if(!c){
       const id=serial++,other=list[Math.floor(rand()*list.length)]
+      if(!other)return false
       const {kind,color,outer,yaw,cruise}=other,model=trafficBody(kind,id)
       c={kind,id,model,color,x:l.h?u:lane,z:l.h?lane:u,u,side,outer,yaw,v:Math.min(cruise,6),cruise,
         length:bodyLength[model]||4.3,braking:false,ignore:0,nextLight:0}
@@ -105,7 +106,7 @@ function fleet(seed,p,minutes=660){
     let changed=false
     for(const line of lines){
       const {list,side,base,phase}=line
-      const wanted=Math.floor(base*factor+phase)
+      const wanted=Math.max(0,Math.floor(base*factor+phase)-(line.recovering||0))
       if(wanted===list.length)continue
       const previous=list.length
       if(wanted<previous){
@@ -171,6 +172,11 @@ function tickTraffic(game,dt){
       if(separation>=span)separation-=span
       if(separation===span)separation=0
       let gap=last===0?Infinity:separation-5.7
+      if(game.claims.length)for(const job of game.claims){
+        if(job.line?.list!==list||time-job.start>9)continue
+        const ahead=(job.car.u-u)*side
+        if(ahead>0)gap=Math.min(gap,ahead-6)
+      }
       if(inLane&&c.ignore<=0){
         const d=(axis-u)*side
         if(d>0)gap=Math.min(gap,d-6.25)
@@ -252,7 +258,7 @@ export class Shift{
     this.time=0;this.events=[];this.started=false
     this.index=0;this.left=newtown?220:stops[0].limit;this.board=0;this.delivered=0
     this.earnings=0;this.onTime=0;this.hits=0;this.hold=0
-    this.lastHit=-2;this.done=false;this.nav=route(this.p,this.target);this.nextNav=0
+    this.claims=[];this.lastHit=-2;this.done=false;this.nav=route(this.p,this.target);this.nextNav=0
     this.door=0;this.planStop()
     this.hails=hailsFor(this);this.pickup=null;this.streetBoard=0;this.streetTotal=0;this.reports=0
   }
@@ -278,7 +284,9 @@ export class Shift{
     this.refresh()
   }
   hit(strength,other){
-    if(this.time-this.lastHit<1||strength<.13)return
+    const vehicle=other?.model!=null&&other.id!=null
+    if(!vehicle&&(this.time-this.lastHit<1||strength<.13))return
+    strength=Math.max(.13,strength)
     this.lastHit=this.time;this.hits++;this.p.impact=strength;this.left-=2
     const {x,z,yaw,v}=this.p,s=Math.sin(yaw),c=Math.cos(yaw)
     let dx=other?other.x-x:s*Math.sign(v||1),dz=other?other.z-z:-c*Math.sign(v||1)
@@ -288,7 +296,16 @@ export class Shift{
     this.dents=[...this.dents,dent].sort((a,b)=>b.strength-a.strength).slice(0,12)
     this.damage=Math.min(100,this.damage+Math.max(1,Math.round(3*strength+31*strength*strength)))
     this.p.yaw+=clamp(dent.x*.085*strength*Math.sign(dent.z||1),-.09,.09)
-    this.events.push({name:'crash',strength})
+    if(vehicle){
+      const sin=Math.sin(other.yaw),cos=Math.cos(other.yaw)
+      const u=-dx*cos-dz*sin,w=(dx*sin-dz*cos)/(other.length*.5)
+      const k=Math.max(Math.abs(u),Math.abs(w),.001)
+      other.damage=Math.max(5,Math.round(74*strength))
+      other.dents=[{x:u/k,z:w/k,strength}]
+      other.v=0;other.braking=true
+      this.claims.push({car:other,start:this.time,provider:other.id%4})
+    }
+    this.events.push({name:'crash',strength,insured:vehicle})
   }
   reset(){if(this.hold||this.walker||this.towing||this.washing)return;this.patrol.reset();recover(this.p,this.target);this.refresh();this.events.push({name:'recover'})}
   refresh(){
@@ -348,6 +365,26 @@ export class Shift{
     if(this.index===stops.length-1){this.done=true;this.events.push({name:'finish'});return}
     this.index++;this.left=this.target.limit;this.planStop();this.refresh()
   }
+  updateClaims(){
+    // Detach wrecks only after the circular lane iteration has finished.
+    for(let i=this.claims.length-1;i>=0;i--){
+      const claim=this.claims[i],car=claim.car
+      if(!claim.line){
+        const line=this.cars.lines.find(l=>l.list.includes(car))
+        if(!line){this.claims.splice(i,1);continue}
+        claim.line=line;line.recovering=(line.recovering||0)+1
+        line.list.splice(line.list.indexOf(car),1)
+        const j=this.cars.all.indexOf(car)
+        if(j>=0)this.cars.all.splice(j,1)
+      }
+      if(this.time-claim.start>=14){
+        claim.line.recovering--
+        car.damage=0;car.dents=null
+        claim.line.reserve.push(car)
+        this.claims.splice(i,1)
+      }
+    }
+  }
   tick(dt,keys){
     if(this.done||this.police?.checking)return
     if(keys.up||keys.down)this.started=true
@@ -359,7 +396,7 @@ export class Shift{
     if(this.towing||this.washing||this.walker){
       this.p.v=0;this.p.braking=true;this.p.throttle=0
       if(this.walker)stepWalk(this,keys,dt)
-      tickTraffic(this,dt)
+      tickTraffic(this,dt);this.updateClaims()
       for(const mode of ['towing','washing']){
         if(this[mode]>0){
           this[mode]=Math.max(0,this[mode]-dt)
@@ -375,10 +412,9 @@ export class Shift{
       const reverse=this.p.v<0
       const impact=drive(this.p,dt,keys)
       this.odometer+=Math.abs(this.p.v)*dt;this.dirt=Math.min(1,this.dirt+Math.abs(this.p.v)*dt/5900)
-      if(this.damage>30)this.p.v=Math.min(this.p.v,topSpeed-(this.damage-30)*(topSpeed-7.5)/70)
       if(impact>.35)this.hit(impact,{x:this.p.x+Math.sin(this.p.yaw)*(reverse?-1:1),z:this.p.z-Math.cos(this.p.yaw)*(reverse?-1:1)})
     }
-    tickTraffic(this,dt)
+    tickTraffic(this,dt);this.updateClaims()
     this.police?.tick(this,dt)
     this.rivals?.tick(this,keys,dt)
     if(this.roam){

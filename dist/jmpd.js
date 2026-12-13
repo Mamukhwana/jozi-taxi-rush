@@ -1,14 +1,13 @@
 // Fictional in-game notices. Book the offence once and let the shift's
 // accounts screen handle settlement. Never deduct fares from the simulation.
 import * as T from './three.module.js'
-import {dist,HALF,lights,nodes} from './roads.js'
+import {dist} from './roads.js'
 import {specialPatrol} from './patrol.js'
 import {darkness} from './time.js'
 import {createLife} from './life.js'
 import {Batch} from './street.js'
 
 const site=Object.freeze({x:670,z:-5.6})
-const signals=nodes.filter(n=>n.edges.length>=3)
 const ticket=(game,amount,reason)=>game.events.push({name:'ticket',amount,reason})
 
 export class Enforcement {
@@ -115,11 +114,11 @@ export class Enforcement {
     }
     else game.events.push({name:'police',text:'JMPD check complete. You can go.'})
   }
-  traffic(game,dt,old){
+  traffic(game,dt){
     const p=game.p
     // Fictional arcade tuning. Match the speed on the instrument cluster
     // and issue only one notice during a sustained speeding episode.
-    // Share a notice grace period across speed and junction events so
+    // Use a grace period after a speed notice so
     // an uninterrupted run through a block never stacks multiple bills.
     const eligible=game.time-this.lastPass>=45
     if(Math.round(Math.abs(p.v)*3.6)>85){
@@ -137,30 +136,6 @@ export class Enforcement {
       this.fast=0;this.recover+=dt
       if(this.recover>5)this.speedNotice=false
     }
-    if(!eligible||!old||p.v<=0||game.hold||dist(p,old)>Math.max(3,dt*42))return
-    const dx=p.x-old.x,dz=p.z-old.z,h=Math.abs(dx)>=Math.abs(dz)
-    const side=Math.sign(h?dx:dz)
-    if(!side||side*(h?Math.sin(p.yaw):-Math.cos(p.yaw))<.57)return
-    // The physical stop line painted by asphalt.js lies 12 m before
-    // each crossing. Sample the signal at the instant of entry, allowing
-    // traffic that was already in the junction to complete its turn.
-    for(const n of signals){
-      const along=h?n.x:n.z
-      const before=(along-(h?old.x:old.z))*side-12
-      const after=(along-(h?p.x:p.z))*side-12
-      if(before<=0||after>0)continue
-      const fraction=before/(before-after)
-      const across=h?old.z+dz*fraction-n.z:old.x+dx*fraction-n.x
-      if(Math.abs(across)>HALF)continue
-      if(!n.edges.some(e=>e.h===h&&(side>0?e.b:e.a)===n))continue
-      const t=game.time-(1-fraction)*dt
-      if(lights(n,t)[h?0:1]===0){
-        ticket(game,60,'Red light')
-        this.dispatch(game,5)
-        this.lastPass=game.time
-        break
-      }
-    }
   }
   tick(game,dt){
     const p=game.p,old=this.previous
@@ -170,7 +145,7 @@ export class Enforcement {
     previous.x=p.x;previous.z=p.z
     this.pendingPoint=old;this.previous=previous
     if(!game.started||game.done||this.checking)return
-    this.traffic(game,dt,old)
+    this.traffic(game,dt)
     if(this.cleared)return
     const d=site.x-p.x
     const east=Math.sin(p.yaw)>.3&&Math.abs(p.z)<8.65

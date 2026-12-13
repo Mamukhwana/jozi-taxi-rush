@@ -55,8 +55,7 @@ for(const h of [true,false])for(const side of [-1,1])for(const colour of [0,1,2]
   if(h)p.x+=side
   else p.z+=side
   advance()
-  assert.equal(tickets().length,colour===0?1:0)
-  if(!colour)assert.equal(tickets()[0].amount,60)
+  assert.equal(tickets().length,0,'No signal fines in any direction')
 }
 for(const damage of [0,49,50,100])for(const paid of [false,true]){
   let {p,game,a,advance,tickets}=scenario(600,-5.6,4)
@@ -166,10 +165,10 @@ for(const refusal of [false,true]){
   game.cars={all:[{id:1,x:614,z:1.95,kind:'sedan',model:'quest',yaw:-Math.PI/2,v:7}]}
   while(lights(crossing,game.time)[0]!==0)game.time+=.05
   advance();p.x=608.1;advance()
-  assert.equal(tickets()[0].reason,'Red light')
-  assert.equal(a.siren?.id,1)
+  assert.equal(tickets().length,0)
+  assert.equal(a.siren,null)
   p.v=27;advance(195)
-  assert.equal(tickets().length,1,'Do not stack a speed ticket on a red-light ticket')
+  assert.deepEqual(tickets().map(t=>t.amount),[40],'Speeding remains separate')
   game.done=true;advance()
   assert.equal(a.siren,null)
 }

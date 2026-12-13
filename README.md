@@ -41,7 +41,7 @@ Use W, A, S, D or the arrow keys to drive. Hold S or down to reverse. Press Spac
 
 Slide your thumb across the steering buttons while holding the accelerator. Tap **Break after drop-off** while riders leave, or choose **Take a break** while stopped afterwards. Press T on a keyboard. A break freezes your shift until you resume.
 
-Undamaged vehicles can reach 140 km/h in the simulation. The fictional speed fine is R40 after 2.5 seconds above 85 km/h, with a 45-second grace period shared with red-light offences. Petrol and diesel engine and exhaust sounds are synthesised from throttle, RPM and gear changes.
+Vehicles with any amount of body damage can reach 140 km/h in the simulation. The fictional speed fine is R40 after 2.5 seconds above 85 km/h, with a 45-second grace period. Red lights carry no player penalty. Petrol and diesel engine and exhaust sounds are synthesised from throttle, RPM and gear changes.
 
 ## Garage
 
@@ -127,3 +127,9 @@ A session starts with a drive and updates approximately every 40 seconds of play
 ## Graphics and frame rate
 
 Auto is the default for new drivers. It starts with lower rendering costs, then adjusts pixel count, shadows, reflections, vehicle detail and distant traffic based on measured frame times, even at rest. It leaves traffic physics, passenger demand, contacts, enforcement and scoring unchanged. In Pause, the graphics button cycles through Auto, Performance and High. A saved manual selection persists on this browser. Photo mode temporarily uses the high-detail settings.
+
+### Cabin voices and insurance recovery
+
+Pause and select Cabin voices to rotate through eleven spoken languages or choose one. English subtitles can be switched off separately. The driver is the fictional Sibusiso Dlamini. See dist/voices.txt for speech synthesis and pronunciation limitations. Marshals face approaching taxis and signal boarding at the six scheduled stops.
+
+Traffic collisions dent both vehicles. The other vehicle leaves the traffic pool while an insurance truck loads it and drives away. Recovery takes 14 seconds of simulation time. Nearby trucks are rendered within the device detail budget. The player keeps control and can repair persistent cosmetic damage later.

@@ -5,11 +5,11 @@ import {bodies} from './finish.js'
 
 const states=new WeakMap()
 const excluded=/^(?:tyre|(?:front|rear)-(?:left|right))$/
-const skins=/^(?:Slider )?(?:face-paint|face-glass|rear|side|glass|paint)$/
+const skins=/^(?:Slider )?(?:face-paint|face-glass|rear|side|glass|paint|body|shell)$/
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
 const square=x=>x*x
-function impact(hit,classic,body){
-  const [w,l]=bodies[classic?'siyaya':'taxi']
+function impact(hit,classic,body,traffic){
+  const [w,l]=traffic&&body?[Math.max(.6,Math.abs(body.min.x),body.max.x),body.max.z]:bodies[classic?'siyaya':'taxi']
   const X=clamp(hit.x,-1,1),Z=clamp(hit.z,-1,1),s=clamp(hit.strength,0,1)
   const side=Math.abs(X)>Math.abs(Z)
   const sx=Math.sign(X)||1,sz=Math.sign(Z)||-1
@@ -436,10 +436,10 @@ export function showDamage(root,game){
   if(!damaged)return
   if(!state){
     const classic=!!root.getObjectByName('face-glass')
-    const panel=root.getObjectByName(classic?'face-paint':'rear')
+    const panel=root.getObjectByName(classic?'face-paint':'rear')||(game.model&&(root.getObjectByName('paint')||root.getObjectByName('body')||root.getObjectByName('shell')))
     const body=panel?new T.Box3().setFromBufferAttribute(panel.geometry.attributes.position):null
     const snapshot=game.dents.map(({x,z,strength})=>({x,z,strength}))
-    const hits=snapshot.map(h=>impact(h,classic,body))
+    const hits=snapshot.map(h=>impact(h,classic,body,game.model))
     state={snapshot,hits,variants:[],mat:abrasion(hits,previous),frame:root.getObjectByName('Passenger entrance')}
     states.set(root,state)
   }

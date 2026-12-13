@@ -239,6 +239,8 @@ function driverRig(cpu){
   const rest=attr.array.slice(),cap=hat()
   actor.add(cap);actor.scale.set(1.105,1.047,1.073)
   actor.name='Driver on foot'
+  actor.userData.character='Sibusiso Dlamini'
+  actor.userData.language='zu-ZA'
   actor.traverse(o=>{if(o.isMesh)o.layers.enable(1)})
   // Crew member 19 uses two uncuffed trouser legs, a short sleeve polo,
   // and an asymmetric wristwatch. Identify connected parts once at load.

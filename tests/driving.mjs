@@ -77,7 +77,7 @@ for(const damage of [30,65,100,0]){
   g1.damage=damage
   g1.p.v=topSpeed
   g1.tick(dt,{up:true})
-  assert.equal(Math.round(g1.p.v*3.6),damage===100?27:damage===65?84:140)
+  assert.equal(Math.round(g1.p.v*3.6),140)
 }
 
 // A cached route follows a moving player and can be retargeted without

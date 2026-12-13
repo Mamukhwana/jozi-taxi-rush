@@ -1,3 +1,4 @@
+import {stopWatch} from './stop-watch.js'
 import {rankFrame} from './precision.js'
 import {compact} from './device.js'
 import {isWashBlock,washBay} from './wash.js'
@@ -467,7 +468,7 @@ export function* buildStreets(scene,cpu,environment){
   }
   scene.add(outer)
   for(let [kind,x,z] of [['hillbrow',1240,-710],['carlton',1136,622],['ponte',1990,-570]])scene.add(city.landmark(kind,x,z))
-  const ride=riders(scene,life,cpu)
+  const ride=riders(scene,life,cpu),watch=stopWatch(scene,life,cpu)
   return function renderStreet(game,door,lodScale=1){
     let p=game.walker||game.p
     for(let {o,x,z,r,update} of set){
@@ -485,6 +486,7 @@ export function* buildStreets(scene,cpu,environment){
       }
     }
     washSite?.userData.animateWash(game)
+    watch(game)
     ride(game,door)
   }
 }

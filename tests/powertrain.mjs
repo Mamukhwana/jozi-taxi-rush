@@ -111,19 +111,19 @@ const previous=starts
 const context=a.c
 a.c=null
 await Promise.all([deck.preload(),speech.preload()])
-assert.equal(files.length,4)
+assert.equal(files.length,5)
 assert.equal(decodes,0)
 a.c=context
 await Promise.all([deck.preload(),deck.preload(),speech.preload(),speech.preload()])
-assert.deepEqual(files.sort(),['after-hours.mp3','bree-bounce.mp3','street-voices.mp3','voices.mp3'])
-assert.equal(decodes,3)
+assert.deepEqual(files.sort(),['after-hours.mp3','bree-bounce.mp3','cabin-za.mp3','street-voices.mp3','voices.mp3'])
+assert.equal(decodes,4)
 assert.equal(starts,previous)
 assert(speech.buffer&&speech.streetPack.buffer)
 deck.active(true);await deck.ready
 assert(deck.player)
 deck.next();await deck.ready
-assert.equal(decodes,4)
-assert.equal(files.length,4)
+assert.equal(decodes,5)
+assert.equal(files.length,5)
 deck.active(false)
 globalThis.fetch=async()=>{throw Error('offline')}
 const offline=new TaxiStereo(a)
