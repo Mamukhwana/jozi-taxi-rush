@@ -5,7 +5,7 @@ import * as T from './three.module.js'
 import {compact} from './device.js'
 
 const rubber=0x191a1e,black=0x101114,ash=0x33353b,gun=0x50535a,
-  steel=0x92999e,bright=0xd4d3cd,vinyl=0xa79476,welt=0x796856
+  steel=0x92999e,bright=0xd4d3cd,vinyl=0xc5b487,welt=0x756444
 const pi=Math.PI,v=new T.Vector3(),up=new T.Vector3(0,1,0)
 const cube=new T.BoxGeometry(),tube=new T.CylinderGeometry(1,1,1,compact?5:7),
   dial=new T.CylinderGeometry(1,1,1,compact?12:24),
@@ -19,7 +19,7 @@ function rgb(hex){
 // Lit, indexed geometry with a soft roll around the edges of each pad.
 // The radius in the plane and the return radius can vary independently.
 function batch(){
-  const p=[],c=[],n=[],ix=[]
+  const p=[],c=[],n=[],ix=[],seams=[]
   const q=new T.Quaternion()
   function put(g,x,y,z,w,h,d,col){
     const offset=p.length/3,tone=rgb(col),a=g.attributes
@@ -77,12 +77,47 @@ function batch(){
       }
     }
   }
-  // Preserve the existing driver, shoulder belt, overhead handholds and
-  // seals. Replace the old low-detail foam, wheel and dashboard moulds.
+  // An upholstered back is wider across its shoulders, with the vinyl
+  // rolled over the corners. Use rounded cross sections in the XZ plane
+  // and control the crown and lumbar curve independently in side profile.
+  function foam(x,z,w,d,profile,col,fine=false,riseAdjustment=0){
+    const start=p.length/3
+    const N=compact?12:fine?40:16
+    const [red,green,blue]=rgb(col)
+    const curve=a=>Math.sign(a)*Math.pow(Math.abs(a),.56)
+    for(const [y,span,thickness,dz,rise,shade] of profile){
+      for(let j=0;j<N;j++){
+        const angle=j*2*pi/N
+        const a=curve(Math.cos(angle)),b=curve(Math.sin(angle))
+        const u=.5*span*w*a,t=.5*thickness*d*b
+        p.push(x+u,y+riseAdjustment,z+dz+t)
+        // Record the distance to the piped return and the distance along
+        // the cover. The stitch spacing follows the curved upper edge.
+        if(!compact)seams.push(p.length/3-1,t,x+u+y)
+        // Normals follow the curved sections, without smoothing across
+        // the return at the rear seam. AO is baked below the shoulder.
+        const nx=a*Math.abs(a)**1.57*d/w,nz=b*Math.abs(b)**1.57
+        v.set(nx,rise*Math.hypot(nx,nz),nz).normalize()
+        n.push(v.x,v.y,v.z)
+        const k=shade*(1-.24*Math.abs(b))*(1-.18*Math.abs(a*b))
+        c.push(red*k,green*k,blue*k)
+      }
+    }
+    const top=start+(profile.length-1)*N
+    for(let i=0;i<N;i++){
+      const j=(i+1)%N
+      for(let k=start;k<top;k+=N){
+        ix.push(k+i,k+N+i,k+j,k+j,k+N+i,k+N+j)
+      }
+      if(i>0&&i<N-1)ix.push(start,start+i,start+i+1,top,top+i+1,top+i)
+    }
+  }
+  // Keep the original driver and window seals. Replace the low-detail
+  // foam, wheel, handholds and dashboard moulds.
   function retain(source,driver=false){
     const {position,normal,color}=source.attributes,index=source.index.array
     const remove=new Set([0x817667,0x897a67,0x8a7e6c,0x8d806f,0xbcc0c0,0x211f20,
-      0x222326,0x333438,0x1e2023,0x17191f,0x37383d,0x151619,0x101213,0x29282c,
+      0x222326,0x333438,0x1e2023,0x17191f,0x37383d,0x151619,0x101213,0x29282c,0x696a6a,0x6f7073,
       0x1e2125,0x20232a,0x2a2b32,0x2c2d32])
     // Donor parts are flat swatches. Classify them before we add any
     // upholstery, so removing the figure can never remove a seat panel.
@@ -113,14 +148,19 @@ function batch(){
     for(const [key,data] of [['position',p],['normal',n],['color',c]]){
       g.setAttribute(key,new T.Float32BufferAttribute(data,3))
     }
+    if(seams.length){
+      const cover=new T.BufferAttribute(new Float32Array(p.length/3*2),2)
+      for(let j=0;j<seams.length;j+=3)cover.setXY(seams[j],seams[j+1],seams[j+2])
+      g.setAttribute('fold',cover)
+    }
     g.setIndex(ix);g.computeBoundingSphere()
     return g
   }
-  return {box,pad,link,oval,put,retain,finish}
+  return {box,pad,link,oval,put,foam,retain,finish}
 }
 
 function upholstery(b){
-  const {pad,link,box}=b
+  const {pad,link,box,foam}=b
   // Plinths and carpet sit below the door's deployed step and cushions.
   box(.161,.563,.014,1.369,.106,4.797,0x29292b)
   box(-.684,.563,1.496,.336,.106,1.868,0x262628)
@@ -129,47 +169,58 @@ function upholstery(b){
     const front=row===0
     const centres=front?[-.505,.515]:row===1?[.196,.588]:[-.588,-.196,.196,.588]
     for(const centre of centres){
-      // A folding cushion, including its headrest, must fit the existing
+      // A folding cushion, including its backrest, must fit the existing
       // tip-up cut in door.js (X<−.349 and .745<Y<1.7). Leave the adjacent
       // seat a few mm inside the cut so its outside bolster stays intact.
       const hinged=row===2||row===3,fold=hinged&&centre<-.4
       const nextToFold=hinged&&centre===-.196,x=nextToFold?-.17:centre
-      const width=front?.523:nextToFold?.339:.389,y=front?1.317:1.312
-      const top=front?1.54:1.522
-      const lean=front?.186:.145
-      const count=front?3:2
+      const width=front?.523:nextToFold?.339:.389
       if(fold)box(x,.876,z-.18,width*.78,.238,.36,0x292a2c)
       else box(x,.814,z-.18,width*.78,.375,.36,0x292a2c)
       // Padded tops sit above the charcoal supports of the working door.
       pad(x,1.073,z-.176,width,.124,.48,.041,0x877559,0,0,1)
-      pad(x,y,z,width,front?.485:.424,.148,.068,vinyl,lean,.08,count)
-      // Inset textile panels, twin bolsters and a seam across the back.
-      if(front||!compact)pad(x,y+.009,z-.08,width*.693,front?.389:.353,.022,.038,0x998568,lean,.08,1)
-      if(front){
-        for(const s of [-1,1]){
-          pad(x+s*.212,y,z-.066,.101,.431,.09,.049,0xa49074,lean,.087)
-          link([x+s*.177,1.218,z+.059],[x+s*.157,1.483,z+.107],.0028,welt)
-          link([x+s*.228,1.208,z-.172],[x+s*.222,1.213,z-.105],.013,rubber)
+      if(!front){
+        // The commuter rows have a continuous low upholstered shoulder.
+        // The taller, separate post-mounted rests belong to the two cab
+        // seats. Keep the back edge clear of the following row's knees.
+        const end=Math.abs(x)>.46
+        const tone=end?vinyl:0x998b69
+        foam(x,z,width-.045,.152,[
+          [1.087,.85,.65,-.037,-3,.41],[1.113,.95,.89,-.035,-.47,.59],
+          [1.263,.86,.96,-.009,0,.62],[1.382,.876,.956,.013,-.098,.886],
+          [1.439,.989,1,.028,-.038,1.125],[1.478,.944,.964,.038,.332,1.25],
+          [1.505,.825,.8,.042,.91,1.23],[1.517,.686,.64,.042,2.1,1.29],
+          [1.521,.43,.24,.042,13,1.32]
+        ],tone,false,end?.011:-.019)
+        if(!compact){
+          // Transverse piping tucked just above the lumbar panel.
+          box(x,1.284,z-.081,width*.57,.003,.004,welt)
+          box(x,1.284,z+.069,width*.57,.003,.004,welt)
         }
-        pad(x,1.356,z+.084,.327,.199,.017,.022,0x9c8768,lean)
-        pad(x,1.277,z+.079,.346,.148,.027,.025,0x958061,lean)
-        box(x,1.347,z+.107,.314,.006,.006,0x79664d)
+        continue
       }
-      const height=front?.211:.153
-      const base=front?1.598:1.542
+      foam(x,z,width,.188,[
+        [1.084,.87,.59,-.034,-3,.49],[1.117,.95,.89,-.032,-.29,.63],
+        [1.222,1,1,-.023,-.06,.76],[1.39,.991,.97,.01,.02,.93],
+        [1.468,.953,.955,.027,.13,.99],[1.518,.886,.85,.034,.61,1.02],
+        [1.542,.762,.661,.036,1.68,1.04],[1.55,.6,.365,.036,9,1.04]
+      ],0xbcac83,true)
       for(const s of [-1,1]){
-        const u=x+s*.069
-        box(u,top+.006,z+.042,.029,.014,.036,0x595144)
-        box(u,(base+top)/2,z+.042,.012,base-top+.012,.012,steel)
+        const u=x+s*.068
+        link([u,1.543,z+.038],[u,1.592,z+.038],.006,steel)
+        link([u,1.541,z+.038],[u,1.555,z+.038],.014,0x4e473d)
+        link([x+s*.228,1.208,z-.172],[x+s*.222,1.213,z-.105],.013,rubber)
       }
-      // The head restraints sit proud of the seat, with light between
-      // the stainless posts and an upholstered welt down either side.
-      const cy=base+height*.5,cz=z+.045,w=front?.292:.267
-      pad(x,cy,cz,w,height,.143,.052,0xaa9c7e,.077,.1,count)
-      if(front){
-        pad(x,cy,cz-.065,w-.024,height-.026,.029,.04,0x9f9175,.077,.1,1)
-        for(const s of [-1,1])link([x+s*w*.491,cy-.062,cz-.02],[x+s*w*.483,cy+.056,cz-.013],.0016,welt)
-      }
+      // A gently rounded rear pocket with a stitched folded top edge.
+      pad(x,1.268,z+.084,.345,.154,.026,.025,0x9f8f6f,.186)
+      box(x,1.337,z+.111,.309,.005,.004,welt)
+      foam(x,z,.301,.167,[
+        [1.581,.72,.5,.029,-5,.59],[1.587,.89,.8,.03,-1.14,.69],
+        [1.607,.976,.95,.031,-.42,.88],[1.644,1,1,.034,0,.94],
+        [1.705,.974,.988,.038,.03,1],[1.745,.916,.94,.042,.23,1.035],
+        [1.768,.827,.828,.044,.66,1.06],[1.784,.69,.623,.044,1.73,1.09],
+        [1.79,.48,.298,.044,10,1.094]
+      ],0xb4a57d,true)
     }
   }
 }
@@ -281,15 +332,30 @@ function linings(b){
     pad(.431*s,1.901,-1.903,.463,.112,.043,.022,0xaaa496,.43)
     box(.431*s,1.868,-1.874,.357,.006,.014,0x8a8579)
     box(.226*s,1.919,-1.867,.026,.036,.035,0x66635e)
+    // Shadowed tracks at the header, padded window rails and folding
+    // assist handles. Leave the sliding door threshold entirely clear.
+    box(.829*s,1.855,.672,.058,.077,3.58,0x1a1b1e)
+    box(.818*s,1.832,.672,.051,.01,3.58,0x33353a)
+    box(.818*s,1.894,.672,.053,.009,3.58,0x5d5b58)
+    for(const z of [-.195,.685,1.581]){
+      const x=.785*s
+      for(const dir of [-1,1]){
+        const u=z+dir*.079
+        box(.799*s,1.858,u,.037,.042,.028,0x393736)
+        link([x,1.847,u],[x-.009*s,1.798,u-.018*dir],.009,0x57524b)
+      }
+      link([x-.009*s,1.798,z-.063],[x-.009*s,1.798,z+.063],.012,0x63605a)
+    }
+    const start=s<0?.504:-1.132
+    box(.843*s,1.298,(start+2.386)/2,.071,.063,2.386-start,0x141519)
+    box(.817*s,1.328,(start+2.386)/2,.013,.006,2.386-start,0x4b4841)
     // The two left mullions at the sliding door belong to door.js.
     for(const z of [.505,1.708,2.097]){
       if(s<0&&z<.55)continue
-      link([s*.866,1.255,z],[s*.805,1.913,z],.042,rubber,.048)
+      link([s*.866,1.255,z],[s*.805,1.913,z],.059,rubber,.058)
       link([s*.845,1.255,z],[s*.788,1.913,z],.018,gun,.022)
     }
-    for(const z of s>0?[-.568,.018,1.077]:[1.077]){
-      link([s*.871,1.284,z],[s*.814,1.911,z],.022,rubber,.022)
-    }
+    link([s*.877,1.284,1.077],[s*.82,1.911,1.077],.038,rubber,.04)
   }
   // Rear-view mirror casts a silhouette from outside the windscreen.
   link([0,1.96,-1.951],[0,1.792,-2.01],.018,rubber)
@@ -380,8 +446,91 @@ function handwheel(){
   return b.finish()
 }
 
+// The inner sliding-window bars move with the steel skin. Batch them
+// with the matching exterior seals before door.js separates the slider.
+function windowFrames(source){
+  const bars=batch()
+  for(const s of [-1,1]){
+    for(const z of [-.568,.018]){
+      bars.link([s*.898,1.3,z],[s*.846,1.857,z],.043,0x121318,.05)
+      bars.link([s*.874,1.3,z],[s*.827,1.858,z],.013,0x292b2e,.033)
+    }
+    bars.box(s*.883,1.312,-.325,.041,.03,1.59,0x15161b)
+    bars.box(s*.842,1.846,-.325,.042,.045,1.59,0x15171a)
+  }
+  // The seal profile has no texture coordinates. Retain its original
+  // vertex colours and normals, sharing the new geometry across cars.
+  const g=bars.finish(),offset=g.attributes.position.count
+  for(const key of ['position','color','normal']){
+    const a=g.attributes[key].array,b=source.attributes[key].array
+    const data=new Float32Array(a.length+b.length)
+    data.set(a);data.set(b,a.length)
+    g.setAttribute(key,new T.BufferAttribute(data,3))
+  }
+  const index=Array.from(g.index.array)
+  for(const i of source.index.array)index.push(i+offset)
+  g.setIndex(index);g.computeBoundingSphere()
+  return g
+}
+
+let grainTexture
+function makeGrain(){
+  const data=new Uint8Array(128*128)
+  let seed=98725
+  for(let i=0;i<data.length;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    data[i]=seed>>>24
+  }
+  const texture=new T.DataTexture(data,128,128,T.RedFormat)
+  texture.wrapS=texture.wrapT=T.RepeatWrapping
+  texture.minFilter=T.LinearMipmapLinearFilter
+  texture.magFilter=T.LinearFilter
+  texture.generateMipmaps=true;texture.needsUpdate=true
+  return texture
+}
+
+// Grain and double-stitched seams in local metres. Both are filtered
+// down to solid colour when seen through the glass at driving distance.
+// Reuse the original vertex-only path on small screens.
+function cabinFinish(source,upholstered){
+  if(compact)return source
+  const material=source.clone()
+  material.shininess=upholstered?18:26
+  material.specular.setHex(upholstered?0x1c1916:0x202024)
+  material.name=upholstered?'Tan woven upholstery':'Cabin mouldings'
+  const texture=grainTexture??=makeGrain()
+  material.onBeforeCompile=s=>{
+    s.uniforms.cabFabric={value:texture}
+    const varying='varying vec3 cabPoint,cabAxis;\n'+(upholstered?'varying vec2 cabFold;\n':'')
+    s.vertexShader=varying+(upholstered?'attribute vec2 fold;\n':'')+s.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\ncabPoint=position;cabAxis=normal;'+(upholstered?'cabFold=fold;':''))
+    s.fragmentShader=varying+'uniform sampler2D cabFabric;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec3 weights=cabAxis*cabAxis;
+      weights/=max(.001,weights.x+weights.y+weights.z);
+      vec3 grainUV=cabPoint*5.7;
+      float grain=dot(weights,vec3(texture2D(cabFabric,grainUV.yz).r,
+        texture2D(cabFabric,grainUV.xz).r,texture2D(cabFabric,grainUV.xy).r))-.5;
+      float patina=texture2D(cabFabric,(cabPoint.xy+cabPoint.z*vec2(.77,.43))*.81).r-.5;
+      diffuseColor.rgb*=1.+.216*grain+.052*patina;
+      ${upholstered?`
+        float roll=abs(cabFold.x)-.047;
+        float footprint=max(.0003,fwidth(roll));
+        float groove=1.-smoothstep(.00026,.00135+footprint,abs(roll));
+        float foldShade=1.-smoothstep(.0003,.00165+footprint,abs(roll-.0034));
+        float thread=1.-smoothstep(.00016,.0005+footprint,abs(roll-.0034));
+        float stitch=1.-smoothstep(.29,.37,abs(fract(cabFold.y*176.)-.5));
+        float nearCover=1.-smoothstep(.001,.005,footprint);
+        diffuseColor.rgb*=1.+nearCover*(-.51*groove-.127*foldShade+.46*thread*stitch);
+      `:''}
+    `)
+  }
+  material.customProgramCacheKey=()=>upholstered?'ses-seam-1':'ses-grain-1'
+  return material
+}
+
 let kit
-function build(original){
+function build(original,source){
   const seats=batch(),cab=batch(),driver=batch()
   seats.retain(original)
   upholstery(seats)
@@ -389,28 +538,34 @@ function build(original){
   linings(cab)
   driver.retain(original,true)
   driverDetail(driver)
-  return {seats:seats.finish(),cab:cab.finish(),wheel:handwheel(),driver:driver.finish()}
+  return {fabric:cabinFinish(source,true),trim:cabinFinish(source,false),seats:seats.finish(),cab:cab.finish(),wheel:handwheel(),driver:driver.finish()}
 }
 
 export function fitSesCabin(root){
   const original=root.getObjectByName('interior')
   if(!original||root.getObjectByName('Ses’fikile dashboard'))return
-  kit??=build(original.geometry)
+  kit??=build(original.geometry,original.material)
   original.geometry=kit.seats
+  const seals=root.getObjectByName('Door seals and sills')
+  if(seals){
+    kit.frames??=windowFrames(seals.geometry)
+    seals.geometry=kit.frames
+  }
   const glass=root.getObjectByName('inward')
   if(glass){
     glass.material=glass.material.clone()
     glass.material.opacity=.31
   }
-  const dashboard=new T.Mesh(kit.cab,original.material)
+  const dashboard=new T.Mesh(kit.cab,kit.trim)
   dashboard.name='Ses’fikile dashboard'
   dashboard.receiveShadow=true
-  const wheel=new T.Mesh(kit.wheel,original.material)
+  const wheel=new T.Mesh(kit.wheel,kit.trim)
   wheel.name='Right-hand steering wheel'
   wheel.position.set(.504,1.358,-1.847)
   wheel.rotation.x=-.64
   wheel.receiveShadow=true
   const driver=new T.Mesh(kit.driver,original.material)
+  original.material=kit.fabric
   driver.name='Driver'
   driver.receiveShadow=true
   root.add(dashboard,wheel,driver)

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {vehicle,loadFleet} from '../dist/fleet.js'
+import {conceptImage} from '../dist/ses-source.js'
 import {emptySesCabin} from '../dist/ses-cabin.js'
 import {applyFitment,rimNames,dropNames} from '../dist/fitment.js'
 import {fitDoor} from '../dist/door.js'
@@ -14,12 +15,17 @@ globalThis.document={createElement(){
   const canvas={}
   const gradient=()=>({addColorStop(){}})
   const context=new Proxy({canvas,createLinearGradient:gradient,createRadialGradient:gradient,
-    measureText(){return {width:80}},getImageData(){return {data:new Uint8ClampedArray(4)}}},
+    measureText(){return {width:80}},
+    createImageData(w,h){return {data:new Uint8ClampedArray(4*w*h)}},
+    getImageData(x,y,w,h){return this.createImageData(w,h)}},
     {get:(o,k)=>o[k]??(()=>{})})
   canvas.getContext=()=>context
   return canvas
 }}
-globalThis.Image=class{width=2048;height=1654;set src(url){queueMicrotask(()=>this.onload?.())}async decode(){}}
+globalThis.Image=class{width=2048;height=1654;set src(url){
+  if(String(url).endsWith('ses-chrome.webp')){this.width=1344;this.height=858}
+  queueMicrotask(()=>this.onload?.())
+}async decode(){}}
 globalThis.fetch=async file=>new Response(await readFile(file))
 await loadFleet()
 const studio=vehicle('taxi',0xfafaf7,true)
@@ -31,6 +37,20 @@ for(const name of ['Ses’fikile dashboard','Pressed liftgate and lamp pods','Tw
   assert.ok(road.getObjectByName(name))
   assert.equal(traffic.getObjectByName(name),undefined)
   assert.equal(other.getObjectByName(name),undefined)
+}
+// Do not substitute artwork for the whole mesh. Only the lamp strips
+// sample their small region of the approval plate as a surface texture.
+const optics=studio.getObjectByName('Twin headlamp reflectors')
+assert.ok(conceptImage())
+assert.equal(optics.material.map.image,conceptImage())
+assert.equal(road.getObjectByName(optics.name).material.map.image,conceptImage())
+const panel=studio.getObjectByName('side')
+assert.equal(panel.material.map,road.getObjectByName('side').material.map)
+assert.notEqual(panel.material.map.image,conceptImage())
+const uv=optics.geometry.attributes.uv
+for(let i=0;i<uv.count;i++){
+  assert.ok(uv.getX(i)>.27&&uv.getX(i)<.43)
+  assert.ok(uv.getY(i)>.32&&uv.getY(i)<.52)
 }
 emptySesCabin(studio)
 assert.equal(studio.getObjectByName('Driver'),undefined)

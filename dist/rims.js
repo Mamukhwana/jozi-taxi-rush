@@ -79,8 +79,8 @@ export function fitFactoryWheels(root,kind){
 
 // Profile coordinates use the studio plate's 280-unit radial scale.
 // The outside diameter always follows the game's original rolling radius.
-export function tooling(style,radius){
-  const key=style+'-'+radius
+export function tooling(style,radius,sesChrome=false){
+  const key=(sesChrome?'ses-':'')+style+'-'+radius
   if(assemblies.has(key))return assemblies.get(key)
   const positions=[],normals=[],tones=[],uv=[],ix=[],ink=new T.Color()
   const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),out=new T.Vector3()
@@ -141,7 +141,11 @@ export function tooling(style,radius){
     const point=([x,r,o,w],s,d=0)=>p(x-d,r,t+o*deg+s*w/r)
     for(let i=1;i<stations.length;i++){
       const u=stations[i-1],v=stations[i]
-      face(point(u,-.82),point(v,-.82),point(v,.82),point(u,.82),col)
+      if(sesChrome&&!compact){
+        // The narrow ridge catches a shifting highlight along each wire.
+        face(point(u,-.82),point(v,-.82),point(v,0,-1.25),point(u,0,-1.25),0xbabbba)
+        face(point(u,0,-1.25),point(v,0,-1.25),point(v,.82),point(u,.82),0x919593)
+      }else face(point(u,-.82),point(v,-.82),point(v,.82),point(u,.82),col)
       for(const s of [-1,1]){
         const normal=p(0,s,t+Math.PI*.5+(u[2]+v[2])*.5*deg)
         if(compact){
@@ -174,27 +178,34 @@ export function tooling(style,radius){
       }
     }
   }
-  // Rounded commercial shoulder, four tread ribs with recessed drainage
-  // channels and a rolled bead. Clamp the UV just inside the photographed
-  // shoulder so the neutral studio floor is never sampled on the tread.
-  profile([[-74,0],[-74,248,0x1b1b1f],[-64,271,0x252527],[-53,280,0x191a1c]])
-  if(compact){
-    for(let x=-53;x<55;x+=36){
-      turn(x,280,x+31,280,0x242427)
-      turn(x+31,280,x+36,280,0x111217)
+  if(sesChrome){
+    // There is already a separate, patterned tyre skin on this axle. Only
+    // the inner shoulder and the closed radial core are needed underneath.
+    profile([[-74,0],[-74,248,0x19191a],[-60,270,0x28272a],[-50,280,0x242427],
+      [50,280,0x212023],[75,261,0x27272a],[79,227,0x121214]])
+  }else{
+    // Rounded commercial shoulder, four tread ribs with recessed drainage
+    // channels and a rolled bead. Clamp the UV just inside the photographed
+    // shoulder so the neutral studio floor is never sampled on the tread.
+    profile([[-74,0],[-74,248,0x1b1b1f],[-64,271,0x252527],[-53,280,0x191a1c]])
+    if(compact){
+      for(let x=-53;x<55;x+=36){
+        turn(x,280,x+31,280,0x242427)
+        turn(x+31,280,x+36,280,0x111217)
+      }
+    }else for(let x=-53;x<=28;x+=27){
+      turn(x,280,x+22,280,0x242427)
+      turn(x+22,280,x+24,276,0x101114)
+      turn(x+24,276,x+27,280,0x141518)
     }
-  }else for(let x=-53;x<=28;x+=27){
-    turn(x,280,x+22,280,0x242427)
-    turn(x+22,280,x+24,276,0x101114)
-    turn(x+24,276,x+27,280,0x141518)
+    // Stagger the outer block sipes against the water channels.
+    if(!compact)for(let i=0;i<72;i++)for(const dir of [-1,1]){
+      const t=TAU*(i+(dir===1?.5:0))/72
+      const v=(x,k)=>p(dir*x,280,t+k*dir)
+      face(v(34,0),v(35,.013),v(50,.041),v(50,.031),0x111214,p(0,1,t))
+    }
+    profile([[55,280],[64,275,0x202125],[74,262],[80,250],[81,lip+7],[77,lip]])
   }
-  // Stagger the outer block sipes against the water channels.
-  if(!compact)for(let i=0;i<72;i++)for(const dir of [-1,1]){
-    const t=TAU*(i+(dir===1?.5:0))/72
-    const v=(x,k)=>p(dir*x,280,t+k*dir)
-    face(v(34,0),v(35,.013),v(50,.041),v(50,.031),0x111214,p(0,1,t))
-  }
-  profile([[55,280],[64,275,0x202125],[74,262],[80,250],[81,lip+7],[77,lip]])
   // A deep gunmetal barrel and slightly visible rotor sit behind all
   // the spoke patterns. The centre cap and the nuts are separate reliefs.
   profile([[0,lip-6],[0,0,0x111215]],32)
@@ -203,7 +214,51 @@ export function tooling(style,radius){
     turn(15,141,15,64,0x212125,36)
     turn(16,140,16,137,0x303136,36)
   }
-  if(mesh){
+  if(sesChrome){
+    // Silver split rim. There is a 44-unit step from the rolled outside
+    // lip to the fastener ring. Profile coordinates follow the 280-unit
+    // radius of the loaded tyre, so the wheel never moves on its axle.
+    profile([[78,228],[88,226],[95,222],[96,218],[92,215],[88,213],
+      [83,207],[62,199],[52,192,0x858589],[55,187,0xc6c6c5],
+      [56,174,0xbcbec1],[54,169,0xe0ded8],[47,166,0x5c5b59],[28,166,0x39383a]])
+    // Eighteen pairs cross at the hub and twice more as they flare
+    // outwards. Silver faces and dark bevels reflect independently,
+    // leaving real openings onto the rotor when viewed at an angle.
+    for(let i=0;i<18;i++){
+      const t=(20*i-5)*deg
+      for(const s of [-1,1]){
+        spoke(t,[
+          [75,53,s*3,4.6],
+          ...(compact?[]:[[72,68,s*14,5.1]]),
+          [69+s*1.4,81,s*20,4.7],
+          ...(compact?[]:[[66,97,s*25.7,4.1]]),
+          [63-s*1.4,115,s*30,3.7],[58+s*1.5,145,s*38.2,3.5],
+          [55,170,s*43.2,4.9]
+        ],0xb4b5b7,0x737675,7)
+      }
+      // Recessed heads repeat at half the pitch of the spoke pairs.
+      for(const a of [t,t+10*deg]){
+        if(compact){
+          const h=1.77*deg
+          face(p(57,175,a-h),p(57,175,a+h),p(57,187,a+h),p(57,187,a-h),0x484843)
+        }else{
+          bolt(56,181,a,8.2,2,0x302f2b,5)
+          bolt(58,181,a,4,3,0x858683,4)
+        }
+      }
+    }
+    // Tight concentric rims around the stamped centre medal. The axle
+    // cover rises toward the viewer, just shy of the outer lip.
+    profile([[68,65],[75,61,0x888987],
+      ...(compact?[]:[[77,56,0xc7c6c2],[78,51,0x969698]]),
+      [77,48,0xcacacc],[80,45,0x726e67],
+      [83,41,0xd5d1c9],[82,38,0x716b5e],[86,35,0xe5e3dd],[87,0,0xbfbdb7]],32)
+    for(let i=0;i<6;i++){
+      const a=i*TAU/6
+      bolt(76,55,a,11.8,3.3,0x44403c)
+      bolt(79.5,55,a,8.3,5.3,0xb9b9b5)
+    }
+  }else if(mesh){
     profile([[77,227],[90,224],[94,220],[91,214],[80,204],[70,198],[65,189],[68,178],[61,171],[42,169,0x565861]])
     // Twenty crossings and forty split ends, laced at alternating depths.
     for(let i=0;i<20;i++){
@@ -296,7 +351,7 @@ export function tooling(style,radius){
     profile([[72,113],[85,106],[91,98],[85,86],[78,76],[78,55],[91,51],[103,43],[105,31],[106,0]],36)
     for(let i=0;i<6;i++)bolt(80,62,i*TAU/6,13,13)
   }
-  bolt(cover||alloy?89:81,lip-29,Math.PI,4,15,dark)
+  if(!sesChrome)bolt(cover||alloy?89:81,lip-29,Math.PI,4,15,dark)
   const geo=new T.BufferGeometry()
   for(const [name,data,size] of [['position',positions,3],['normal',normals,3],['color',tones,3],['uv',uv,2]]){
     geo.setAttribute(name,new T.Float32BufferAttribute(data,size))

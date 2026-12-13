@@ -1,4 +1,5 @@
 import {mountInspection} from './inspection.js'
+import {heroAngle} from './garage.js'
 import {compact} from './device.js'
 import {steerPad} from './steering.js'
 import {breakChoice,requestBreak,beginBreak,updateBreak,offerBreak} from './breaks.js'
@@ -194,7 +195,7 @@ function dismiss(){
   else{dialog.close();stereo.active(false);panel=''}
 }
 data.fitments??={}
-function kit(id){return data.fitments[id]||{rim:'factory',drop:'factory'}}
+function kit(id){return data.fitments[id]||{rim:id==='taxi'?'mesh':'factory',drop:'factory'}}
 let selected=Object.hasOwn(taxiNames,read('taxi'))?read('taxi'):'taxi'
 set('currentTaxi',taxiNames[selected])
 function saveTaxi(kind){
@@ -634,7 +635,7 @@ function photoMode(){
   dialog.close();clearInput();voices.stop();audio.active(false);stereo.active(false)
   playStats.flush(game,'paused')
   panel='';mode='photo'
-  world.photo={angle:26*Math.PI/180,height:1.89,zoom:1}
+  world.photo=selected==='taxi'?{angle:heroAngle,height:1.33,zoom:1.36}:{angle:26*Math.PI/180,height:1.89,zoom:1}
   document.body.classList.add('shoot')
   show('photo',true);show('tools',false);show('hud',false);show('cockpit',false)
   set('photoModel',taxiNames[selected]);set('photoHint','Drag to rotate')

@@ -69,7 +69,7 @@ const transform=(s,name)=>{
 // use. Do not allocate both the desktop and compact texture sets on a phone.
 const helpers=String.raw`
 globalThis.SESFIKILE_DEMO=true;
-const __sesURLs=new Map(),__sesSaved=new Map(),__sesNS='sesfikile-offline-v1-';
+const __sesURLs=new Map(),__sesSaved=new Map(),__sesNS='sesfikile-chrome-v2-';
 const __sesStorage={
   getItem(k){try{return localStorage.getItem(__sesNS+k)??__sesSaved.get(k)??null}catch{return __sesSaved.get(k)??null}},
   setItem(k,v){__sesSaved.set(k,String(v));try{localStorage.setItem(__sesNS+k,String(v))}catch{}}

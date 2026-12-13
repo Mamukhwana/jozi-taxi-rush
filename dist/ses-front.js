@@ -3,13 +3,92 @@
 // registration, turn signals and the rear half of every shared mesh.
 import * as T from './three.module.js'
 import {compact} from './device.js'
+import {conceptImage} from './ses-source.js'
+import {night} from './time.js'
 import {lampPositions} from './lamp-positions.js'
 
-const abs=new T.MeshPhongMaterial({vertexColors:true,shininess:22,specular:0x1b1b1a})
+const abs=new T.MeshPhongMaterial({vertexColors:true,shininess:30,specular:0x171717})
 abs.name='Moulded ABS fascia'
 // Recover the low-end texture lost to the WebGL filmic toe on dark plastic.
-abs.color.setScalar(1.67)
-const cache=new WeakMap()
+abs.color.setScalar(1.85)
+// A broad highlight slides over the rounded ABS return. A narrower glint
+// picks up the top bevel without mirroring the shopfront on matte plastic.
+abs.onBeforeCompile=s=>{
+  s.uniforms.fasciaDusk=night
+  s.vertexShader='varying vec3 fasciaLocal;\n'+s.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\nfasciaLocal=position;')
+  s.fragmentShader='varying vec3 fasciaLocal;uniform float fasciaDusk;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+    float plasticLuma=dot(outgoingLight,vec3(.24,.68,.08));
+    float absMask=smoothstep(.002,.028,diffuseColor.r);
+    vec3 viewN=normalize(normal);
+    float curve=smoothstep(.835,.889,abs(fasciaLocal.x));
+    float spread=abs(viewN.x+.37*sign(fasciaLocal.x));
+    float broad=curve*exp(-22.*spread*spread-6.*viewN.y*viewN.y);
+    float edge=curve*exp(-81.*spread*spread-10.*pow(abs(viewN.y-.36),2.));
+    vec3 shoulder=vec3(1.,.846,.724)*(.041*broad+.085*edge);
+    outgoingLight=mix(outgoingLight,plasticLuma*vec3(1.,.984,.976),.83);
+    outgoingLight+=absMask*(vec3(.0065,.0068,.0071)+shoulder)*(1.-.87*fasciaDusk);
+    #include <opaque_fragment>
+  `)
+}
+abs.customProgramCacheKey=()=>'ses-abs-3'
+
+// Rectified landmarks on the unobstructed, near-side lamp in the approved
+// 1344×858 image. Each column marks a fold in the two physical reflectors,
+// including the curved tops of the buckets and the fluted side return.
+const opticColumns=[
+  [390,396,475],[394,400,469],[400,406,465],[407,412,462],
+  [417,421,459],[429,432,457],[439,442,456],[452,454,455],
+  [461,464,454],[468,470,453],[474,476,452],[480,482,451],
+  [487,489,451],[493,495,450],[499,500,450],[506,506,449],
+  [512,512,449],[518,517,449],[523,522,448],[528,527,448],
+  [533,532,448],[538,537,448],[542,541,448],[545,544,448]]
+function approvedLight(image){
+  const map=new T.Texture(image)
+  map.name='Ses’fikile reference reflectors'
+  map.colorSpace=T.SRGBColorSpace
+  map.anisotropy=compact?2:6
+  map.needsUpdate=true
+  const light=new T.MeshPhongMaterial({map,vertexColors:true,shininess:128,specular:0x363636})
+  light.name='H200 reflector cells'
+  light.onBeforeCompile=s=>{
+    // The supplied image contains the polished reflector texture. Retain
+    // its tonal detail in shadow, while leaving moving highlights intact.
+    s.uniforms.bowlDusk=night
+    s.fragmentShader='uniform float bowlDusk;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 varnish=diffuseColor.rgb*1.21;
+      outgoingLight=mix(outgoingLight,varnish,.58*(1.-bowlDusk));
+      #include <opaque_fragment>
+    `)
+  }
+  light.customProgramCacheKey=()=>'ses-bowl-1'
+  return light
+}
+// The wide centre grille and narrow corner lamps share a single blend
+// into the shoulders. Move every layer together including the flashers.
+function alignFront(batch){
+  const p=batch.pos
+  for(let i=0;i<p.length;i+=3){
+    const x=Math.abs(p[i]),y=p[i+1]
+    const dx=Math.min(x*.126,.063)*Math.max(0,Math.min(1,(.92-x)/.167))
+    p[i]+=Math.sign(p[i])*dx*(y>.87&&x<.105&&p[i+2]<-2.631?0:1)
+    const lift=Math.max(0,1-Math.abs(y-.756)/(y<.756?.105:.174))
+    p[i+1]+=(.017+.008*Math.min(1,x/.93))*lift
+  }
+}
+const cache=new WeakMap(),mounts=new WeakMap()
+function plateCarrier(source){
+  if(mounts.has(source))return mounts.get(source)
+  const geo=source.clone(),p=geo.attributes.position
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+    if(z< -2.665&&Math.abs(x)<.275&&y>.32&&y<.49)
+      p.setXYZ(i,x*1.154,.388+1.16*(y-.402),z-.003)
+  }
+  geo.computeBoundingSphere()
+  mounts.set(source,geo)
+  return geo
+}
 const mix=(a,b,k)=>a+(b-a)*k, sq=x=>x*x
 const dark=0x0b0c0d,slot=0x08090a,graphite=0x232325,steel=0xaaa9a4
 const front=[0,0,-1]
@@ -150,7 +229,7 @@ function bumper(batch){
     })
     let prior=corner(0)
     for(let i=1;i<=12;i++){
-      const row=i<=9?corner(i/9):corner(1).map(([x,y,z])=>[x-s*[.001,.004,.017][i-10],y,[-2.25,-2.218,-2.21][i-10]])
+      const row=i<=9?corner(i/9):corner(1).map(([x,y,z])=>[x-s*[.001,.004,.017][i-10],y,[-2.403,-2.376,-2.370][i-10]])
       const angle=Math.min(1,(i-.5)/9)*Math.PI*.5
       const bend=(j,k)=>{
         const y=levels[k][0]
@@ -167,7 +246,7 @@ function bumper(batch){
 
 function grille(b){
   const face=(x,y,d)=>[x,y,-2.65+.061*x*x+d]
-  const edge=y=>.473+.114*(y-.757)
+  const edge=y=>.501+.102*(y-.757)+.023*Math.max(0,(y-.918)/.094)
   const rib=(y,h,d,tones,width=edge(y))=>{
     const rows=series(compact?6:10,t=>{
       const x=(2*t-1)*width
@@ -189,23 +268,23 @@ function grille(b){
   }
   rib(.749,.035,-.001,[0x131416,graphite,0x36383a])
   rib(.818,.009,.023,[dark,0x151617,0x262729])
-  rib(.861,.062,.002,[0x111213,0x33312e,0x464442])
-  rib(.924,.009,.016,[dark,0x131314,0x222425])
-  rib(.985,.016,.016,[dark,0x17181a,0x262728])
+  rib(.853,.062,.002,[0x111213,0x33312e,0x464442])
+  rib(.919,.009,.016,[dark,0x131314,0x222425])
+  rib(.978,.016,.016,[dark,0x17181a,0x262728],.555)
   // Underside of the painted nose above the upper radiator slot.
   b.strip(series(compact?6:10,t=>{
-    const x=(2*t-1)*.517
+    const x=(2*t-1)*.555
     return [face(x,.997,.039),face(x,.997,.006),face(x,1.001,.004)]
   }),[0x141418,0x202123])
   // The black boss bridges both grille openings behind the badge.
   const count=compact?20:36
   b.strip(series(count,t=>{
     const x=Math.cos(Math.PI*2*t),y=Math.sin(Math.PI*2*t)
-    return [[x*.099,.955+y*.071,-2.632],[x*.096,.955+y*.068,-2.657],
-      [x*.09,.955+y*.064,-2.661],[0,.955,-2.661]]
+    return [[x*.099,.947+y*.071,-2.632],[x*.096,.947+y*.068,-2.657],
+      [x*.09,.947+y*.064,-2.661],[0,.947,-2.661]]
   }),[dark,0x191a19,0x09090a])
   for(const s of [-1,1]){
-    const x=s*.403
+    const x=s*.424
     for(const h of [.782,.921]){
       const top=h+.075
       b.face(face(x,h,.019),face(x+s*.083,h,.01),face(x+s*.099,top,.01),face(x+s*.024,top,.019),0x202123)
@@ -215,7 +294,7 @@ function grille(b){
 
 // The two reflector buckets sit behind a common clear cover. Reuse the
 // optical artwork on the interior facets, the black seal stays outside.
-function headlights(body,metal,cells,cover,flash,s){
+function headlights(body,metal,cells,cover,flash,s,picture){
   // X, fore/aft station, sampled X in the light atlas, local normal.
   const sections=[
     [.476,-2.641,.475,0],[.49,-2.641,.492,.025],[.515,-2.641,.517,.03],[.54,-2.64,.546,.04],
@@ -224,18 +303,24 @@ function headlights(body,metal,cells,cover,flash,s){
     [.763,-2.625,.751,.12],[.796,-2.621,.781,.18],[.824,-2.615,.812,.23],
     [.854,-2.606,.837,.36],[.882,-2.592,.862,.53],[.902,-2.577,.874,.72],
     [.922,-2.555,.889,.92],[.938,-2.526,.9,1.14],[.946,-2.497,.906,1.36],
-    [.95,-2.46,.911,1.51],[.95,-2.425,.915,1.57],[.95,-2.379,.923,1.57],
-    [.949,-2.347,.928,1.57],[.946,-2.336,.931,1.57]]
+    [.95,-2.46,.911,1.51],[.95,-2.431,.915,1.57],[.951,-2.405,.923,1.57],
+    [.95,-2.39,.928,1.57],[.947,-2.379,.931,1.57]]
   const samples=compact?[0,.09,.28,.52,.73,.9,1]:[0,.04,.10,.18,.25,.34,.45,.52,.59,.69,.78,.88,.96,1]
   const at=(i,t,d)=>{
     const [x,z,,a]=sections[i]
     const lift=.028*t+.031*Math.pow(Math.max(0,(t-.64)/.36),3)
-    const y=mix(.761,1.044+.012*i/23,t)+.004*i/23-.041*Math.exp(-i*.5)*t
+    const y=mix(.761,1.044+.024*i/23,t)+.011*i/23-.041*Math.exp(-i*.5)*t
     const X=x+lift*Math.max(0,(.72-x)/.244)-.007*t*t*Math.max(0,x-.87)/.08
-    return [s*(X+d*Math.sin(a)),y,z+.026*t+.009*t*t-d*Math.cos(a)]
+      +.028*Math.min(1,Math.max(0,(.88-x)/.145))
+    return [s*(X+d*Math.sin(a)),y,z+(.026*t+.009*t*t)*Math.min(1,(23-i)/6)-d*Math.cos(a)]
   }
   const dir=i=>[s*Math.sin(sections[i][3]),0,-Math.cos(sections[i][3])]
   const uv=(i,t)=>{
+    if(picture){
+      const [bottom,top,height]=opticColumns[i]
+      const x=mix(bottom,top,t),y=mix(547.5-i*.036,height,t)
+      return [x/1344,1-y/858]
+    }
     const x=sections[i][2]+.064*Math.max(0,t-.4)*Math.max(0,(.72-sections[i][2])/.244)
     return [(s*x+3.15)/4.2,(mix(.776,1.031,t)-.09)/2.23]
   }
@@ -243,8 +328,12 @@ function headlights(body,metal,cells,cover,flash,s){
     const x=sections[i][2],cx=i<9?.607:.812
     return Math.max(0,1-sq((x-cx)/(i<9?.13:.106))-sq((t-.501)/.492))
   }
-  const cup=(i,t)=>at(i,t,-.003-(i<9?.026:.017)*concavity(i,t))
-  const lens=(i,t)=>at(i,t,.004+.011*Math.sin(t*Math.PI)*Math.sin(i*Math.PI/23))
+  const cup=(i,t)=>at(i,t,-.003-(i<9?.024:.015)*concavity(i,t))
+  const lens=(i,t)=>at(i,t,.004+.012*Math.sin(t*Math.PI)*Math.sin(i*Math.PI/23))
+  const lensNormal=(i,t)=>{
+    const a=sections[i][3]-.046*Math.cos(i*Math.PI/23)*Math.sin(t*Math.PI)
+    return [s*Math.sin(a),.1-.143*Math.cos(t*Math.PI)*Math.sin(i*Math.PI/23),-Math.cos(a)]
+  }
   for(let i=0;i<sections.length-1;i++){
     const normal=dir(i)
     for(let j=1;j<samples.length;j++){
@@ -253,7 +342,7 @@ function headlights(body,metal,cells,cover,flash,s){
       cells.face(...corners.map(([k,t])=>cup(k,t)),0xffffff,normal,corners.map(([k,t])=>uv(k,t)))
       // Retain the night material and centre its beam on the main bowl.
       cover.face(...corners.map(([k,t])=>lens(k,t)),i<9?0xeaf3fe:0xffdb99,normal,
-        corners.map(([k,t])=>[k<9?k/9:(k-9)/14,t]))
+        corners.map(([k,t])=>[i<9?k/9:(k-9)/14,t]),corners.map(([k,t])=>lensNormal(k,t)))
     }
     for(const t of [0,1]){
       const f=t?1:-1
@@ -263,6 +352,17 @@ function headlights(body,metal,cells,cover,flash,s){
       metal.strip([i,i+1].map(k=>[ring(k,0,.005),ring(k,-.014,.003),ring(k,-.02,-.013)]),
         [t?0x626266:0xdddeda,t?steel:0x66676c],normal)
     }
+  }
+  // Close the curved underside of the lamp all the way into the
+  // bumper ledge, so the painted quarter cannot show through its seal.
+  for(let i=8;i<23;i++){
+    const bottom=k=>{
+      const a=at(k,0,.001),b=at(k,0,.002),c=at(k,0,-.003)
+      b[1]-=.013
+      c[1]=.737
+      return [a,b,c]
+    }
+    body.strip([bottom(i),bottom(i+1)],[rubber,graphite],dir(i))
   }
   // Place the working turn bulb inside the clear shell. The same mesh
   // is driven by the hazard switch and still contains the rear lenses.
@@ -280,6 +380,15 @@ function headlights(body,metal,cells,cover,flash,s){
     }
     body.strip(samples.map(t=>[end(t,.012,-.057),end(t,.009,0),end(t,0,.006),end(t,-.003,-.012)]),
       [dark,rubber,0x38383a],dir(i))
+  }
+  if(picture){
+    // The amber bulb and prismatic grooves already exist on the supplied
+    // reflector. Polish just the divider and edge of the two bezels here.
+    metal.strip(samples.map(t=>{
+      const v=at(9,t,.001)
+      return [[v[0]-s*.005,v[1],v[2]+.005],v,[v[0]+s*.003,v[1],v[2]+.005]]
+    }),[0x76716a,0xd0c9bd])
+    return
   }
   // Narrow polished facets pick up separate highlights as the two
   // curved reflectors rotate past the forecourt light.
@@ -301,7 +410,7 @@ function headlights(body,metal,cells,cover,flash,s){
     const [x,z,,a]=sections[i]
     const lamp=(r,phi,d)=>{
       const rad=(i===5?.014:.015)*r
-      return [s*(x+rad*Math.cos(phi)*Math.cos(a)+d*Math.sin(a)),
+      return [s*(x+.028*Math.min(1,Math.max(0,(.88-x)/.145))+rad*Math.cos(phi)*Math.cos(a)+d*Math.sin(a)),
         .906+rad*.88*Math.sin(phi),z+rad*Math.cos(phi)*Math.sin(a)+.016-d*Math.cos(a)]
     }
     const count=compact?10:16
@@ -350,7 +459,9 @@ function build(root,shell){
   const body=new Batch(),metal=new Batch(),cells=new Batch(),cover=new Batch(),flash=new Batch()
   bumper(body)
   grille(body)
-  for(const s of [-1,1])headlights(body,metal,cells,cover,flash,s)
+  const picture=conceptImage()
+  for(const s of [-1,1])headlights(body,metal,cells,cover,flash,s,picture)
+  for(const part of [body,metal,cells,cover,flash])alignFront(part)
   const src=shell.geometry
   const skin=src.clone(),p=skin.attributes.position
   // Retain the upper panel and the original cap UVs. Push the donor
@@ -373,16 +484,19 @@ function build(root,shell){
   const q=badge.attributes.position
   for(let i=0;i<q.count;i++){
     const x=q.getX(i),y=q.getY(i),z=q.getZ(i)
+    if(z< -2.665&&Math.abs(x)<.275&&y>.32&&y<.49)
+      q.setXYZ(i,x*1.154,.388+1.16*(y-.402),z-.003)
     if(z<0&&Math.abs(x)<.11&&y>.885&&y<1.038){
       // The badge sits on a raised, slightly convex enamel pad.
-      q.setXYZ(i,x*.952,.955+(y-.963)*1.046,z-.054)
+      q.setXYZ(i,x*.965,.95+(y-.963)*1.106,z-.054)
       const rgb=badge.attributes.color
-      if(rgb.getX(i)>.06)rgb.setXYZ(i,rgb.getX(i)*1.38,rgb.getY(i)*1.26,rgb.getZ(i)*1.06)
+      if(rgb.getX(i)>.06)rgb.setXYZ(i,rgb.getX(i)*1.15,rgb.getY(i)*1.03,rgb.getZ(i)*.89)
     }
   }
-  const light=new T.MeshPhongMaterial({map:shell.material.map,vertexColors:true,shininess:122,specular:0x444442})
-  light.name='Faceted reflector cells'
-  light.color.setRGB(1.25,1.24,1.19)
+  const light=picture?approvedLight(picture):new T.MeshPhongMaterial({
+    name:'Faceted reflector cells',map:shell.material.map,vertexColors:true,
+    shininess:122,specular:0x444442,color:new T.Color(1.25,1.24,1.19)
+  })
   return {
     rear:skin,
     'Polished badges and grille':append(badge,metal,()=>true),
@@ -403,6 +517,7 @@ export function fitSesFront(root){
   if(!cache.has(shell.geometry))cache.set(shell.geometry,build(root,shell))
   const parts=cache.get(shell.geometry)
   for(const mesh of root.children){
+    if(mesh.name==='registration'||mesh.name==='trim')mesh.geometry=plateCarrier(mesh.geometry)
     if(!Object.hasOwn(parts,mesh.name))continue
     mesh.geometry=parts[mesh.name]
     if(mesh.name==='Grille louvres')mesh.material=abs
@@ -411,7 +526,7 @@ export function fitSesFront(root){
   lamps.name='Twin headlamp reflectors'
   lamps.receiveShadow=true
   root.add(lamps)
-  lampPositions.taxi[0]=.625
+  lampPositions.taxi[0]=.71
   lampPositions.taxi[1]=.908
   lampPositions.taxi[2]=-2.653
 }

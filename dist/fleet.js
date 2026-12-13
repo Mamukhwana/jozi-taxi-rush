@@ -1,3 +1,5 @@
+import {fitSesTrim} from './ses-trim.js'
+import {loadConcept} from './ses-source.js'
 import {fitSesFront} from './ses-front.js'
 import {fitSesRear} from './ses-rear.js'
 import {fitSesCabin} from './ses-cabin.js'
@@ -23,7 +25,7 @@ async function manufacturer(key,src){
 }
 export function loadFleet(){
   return loading??=Promise.all([
-    loadFinish(),preloadVehicles(),preloadWheels(),loadPanels(),loadSides(),loadClassics(),
+    loadConcept(),loadFinish(),preloadVehicles(),preloadWheels(),loadPanels(),loadSides(),loadClassics(),
     import('./siyaya.js').then(async mod=>{await mod.preloadSiyaya();siyaya=mod}),
     import('./openfleet.js').then(async mod=>{await mod.preloadOpenFleet();cars=mod}),
     ...['citi','polo','quest','hilux'].map(key=>manufacturer(key,'./'+key+'.js')
@@ -56,6 +58,7 @@ export function vehicle(kind,color,hero=false,variant,setup){
   if(requested==='taxi'&&hero){
     fitSesBody(model)
     fitSesFront(model)
+    fitSesTrim(model)
     fitSesRear(model)
     fitSesCabin(model)
   }

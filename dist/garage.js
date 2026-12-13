@@ -12,6 +12,27 @@ import {useStudio,tyreContact} from './finish.js'
 
 // Camera distance, optical centre, paint. The taxi and traffic meshes
 // used here are built by the same factories that supply the game world.
+export const heroAngle=-2.48356342
+// Fit from the grille centre, wheel hubs, roof corners and sill in the
+// supplied 1344 × 858 approval view. The blend gives the same orbit a
+// little more margin at side-on and overhead angles.
+function referenceOrbit(camera,angle,pitch,zoom,drop,margin){
+  const aspect=camera.aspect,s=Math.sin(angle),c=Math.cos(angle)
+  const side=Math.abs(s),heading=Math.abs(c),lift=Math.max(0,pitch)
+  const ref=1-T.MathUtils.smoothstep(Math.abs(Math.abs(Math.atan2(s,c))+heroAngle),.01,.45)
+  const fit=Math.max(1,((.89*heading+1.855*side)*.8519668)/aspect)
+  const range=11.26376713*(1+lift*(1.48-.89*side))
+  const centre=-.357794095*Math.sin(2*angle)
+  const y=1.11963159-.5*drop
+  const lens=Math.max(fit,ref*(1344/858)/aspect)*(1+.085*(1-ref)+margin)
+  camera.fov=2*Math.atan(429/3266.916279*lens/zoom)*180/Math.PI
+  camera.position.set(s*range+c*centre,y+.00540683+pitch*range,c*range-s*centre)
+  camera.lookAt(c*centre,y,-s*centre)
+  camera.updateProjectionMatrix()
+  camera.projectionMatrix.elements[0]*=1-.05458041*ref
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+}
+
 const specification={
   taxi:[10.2,1.01,0xfafaf7],siyaya:[8.92,.86,0xfafaf7],
   commuter:[10.2,1.01,0xfafaf7],hiacegl:[10.2,1.01,0xfafaf7],
@@ -137,6 +158,7 @@ export function makeStudio(surface){
     camera.position.set(range*dx+centre*dz,focus+range*((cab?.039:.117)+pitch),range*dz-centre*dx)
     camera.lookAt(centre*dz,focus,-centre*dx)
     const drop=model.userData.dropMetres||0
+    if(inspect&&!cabin)referenceOrbit(camera,angle,pitch,zoom,drop,view.margin||0)
     if(cabin){
       if(view.cabin===2){
         camera.position.set(.007,1.722-drop,-.889)
@@ -147,7 +169,7 @@ export function makeStudio(surface){
       }
       camera.rotateY(view.pan||0);camera.rotateX(view.tilt||0)
     }
-    lights(dark,dz,drop,cabin)
+    lights(dark,dz,drop,cabin,inspect)
     street.visible=!!plate
     ground.visible=!!gl||!backplate
     ground.material=backplate?shadow:original
@@ -156,7 +178,7 @@ export function makeStudio(surface){
       const depth=23,span=2*depth*Math.tan(camera.fov*Math.PI/360)*1.002
       // Tilt the visible portion towards the tarmac when looking down.
       const k=cabin?1.46:1+lift*1.75
-      const scale=Math.max(1,camera.aspect*7/15)
+      const scale=Math.max(1,(camera.projectionMatrix.elements[5]/camera.projectionMatrix.elements[0])*7/15)
       street.scale.set(span*scale*(15/7)*k,span*scale*k,1)
       street.quaternion.copy(camera.quaternion)
       street.position.set(0,span*(k-1)*(cabin?-.13:.495),-depth).applyQuaternion(camera.quaternion).add(camera.position)

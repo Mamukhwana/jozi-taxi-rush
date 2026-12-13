@@ -1,8 +1,8 @@
-import {makeStudio,outdoor} from './garage.js'
+import {makeStudio,outdoor,heroAngle} from './garage.js'
 import {loadFleet} from './fleet.js'
 import {dropNames,rimNames} from './fitment.js'
 
-const angles=[['Front ¾',-2.446],['Front',Math.PI],['Left',-Math.PI/2],['Right',Math.PI/2],['Rear',0],['Rear ¾',.677],['Cabin',null]]
+const angles=[['Front ¾',heroAngle],['Front',Math.PI],['Left',-Math.PI/2],['Right',Math.PI/2],['Rear',0],['Rear ¾',.677],['Cabin',null]]
 const icons={
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/>',
   moon:'<path d="M20.8 13.7A9 9 0 0 1 10.3 3.2a9 9 0 1 0 10.5 10.5Z"/>',
@@ -58,6 +58,7 @@ export function mountInspection({drive,menu,initial}){
   const list=[...root.querySelectorAll('[data-wheel],[data-height]')]
   const photo=get('Photo'),hint=get('Hint')
   const reference=new URL('./look-a.webp',import.meta.url).href
+  const approved=new URL('./ses-chrome.webp',import.meta.url).href
   function update(){
     const cabin=button===6
     for(const b of list){
@@ -66,7 +67,10 @@ export function mountInspection({drive,menu,initial}){
       pressed(b,active)
       if(active&&wheel&&concept){
         const i=Object.keys(rimNames).indexOf(wheel)
-        photo.firstElementChild.style.backgroundImage='url("'+reference+'")'
+        const uploaded=wheel==='mesh'
+        photo.firstElementChild.style.backgroundImage='url("'+(uploaded?approved:reference)+'")'
+        photo.firstElementChild.style.backgroundSize=uploaded?'100% 100%':'200% 200%'
+        photo.firstElementChild.style.aspectRatio=uploaded?'1344/858':'1.5'
         photo.firstElementChild.style.backgroundPosition=i%2*100+'% '+(i>1?100:0)+'%'
       }
     }
@@ -86,7 +90,7 @@ export function mountInspection({drive,menu,initial}){
     raf=0
     if(root.hidden||concept||!studio)return
     const aspect=stage.clientWidth/Math.max(1,stage.clientHeight)
-    studio.draw('taxi',angle,high,props,pitch,{aspect,night,door,cabin:button===6?row:0,pan,tilt,zoom})
+    studio.draw('taxi',angle,high,props,pitch,{aspect,night,door,cabin:button===6?row:0,pan,tilt,zoom,margin:aspect>1.18&&aspect<2.05?.048:.012})
   }
   function render(fast=false){
     clearTimeout(settle)

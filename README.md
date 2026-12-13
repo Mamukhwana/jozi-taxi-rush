@@ -4,7 +4,7 @@ Browser driving game set in a compact recreation of Johannesburg CBD. Serve the 
 
 ## Ses’fikile preview
 
-This review branch opens directly in the Ses’fikile studio. Drag the taxi to rotate or tilt, or select a preset. The cabin has a front and a second-row camera. Use Concept to see the original single-angle art for the selected wheels. The opposite side, rear, underbody and interior details are interpretations. Vehicle proportions use the [Toyota SA Ses’fikile specifications](https://media.cdntoyota.co.za/spec-sheets/Haice-Ses-fikile.pdf). The exterior artwork is illustrative.
+This review branch opens directly in the Ses’fikile studio with chrome mesh wheels at standard height. The supplied 1344 × 858 image is the reference for the chrome version. Its lamp and vinyl details are sampled in local UV coordinates. The headlamps, body panels, glass, door, interior and wheels remain separate 3D surfaces. The wheel geometry is a dedicated 18-pair casting. The front three-quarter camera is fitted to the uploaded view while retaining the original wheelbase. Press V during the test drive, or select Photo mode while paused, to view the same vehicle on the street. Drag the taxi to rotate or tilt, or select a preset. The cabin has a front and a second-row camera. Use Concept to see the original single-angle art for the selected wheels. The opposite side, rear, underbody and interior details are interpretations. Vehicle proportions use the [Toyota SA Ses’fikile specifications](https://media.cdntoyota.co.za/spec-sheets/Haice-Ses-fikile.pdf). The exterior artwork is illustrative.
 
 Test drive carries your wheel, suspension and day or night choice into free roam. It starts in the Bree rank lane with MTN selected on the GPS. Pause and select Return to studio to adjust the vehicle. Use the menu button for the regular game. The extra detail is restricted to the player’s Ses’fikile and the garage. Rank and traffic taxis retain the distance models.
 
@@ -14,12 +14,12 @@ Run the following from the repository root with Node 20 or newer. The game itsel
 
 ```sh
 npm install --no-save esbuild @napi-rs/canvas
-node tools/ses-bundle.cjs Sesfikile-Drive.html
+node tools/ses-bundle.cjs Sesfikile-Chrome.html
 node tools/ses-export.cjs /tmp/Sesfikile.glb
 blender -b --factory-startup --python-exit-code 1 --python tools/ses-blender.py
 ```
 
-The single HTML includes game assets and uses a local driver profile. Server features are disabled in this file. Live radio stations still need connectivity. The model export defaults to factory height and factory steel wheels. Use `RIM=mesh`, `RIM=sport` or `RIM=dish` and `DROP=street` or `DROP=low` when running the exporter to bake other options. The Blender 4.3+ script writes an editable studio and JPEG into /tmp. It hides the driver in the studio. See the script header for output path overrides.
+The single HTML includes game assets and uses a local driver profile. Server features are disabled in this file. Live radio stations still need connectivity. The model export defaults to factory height and chrome mesh wheels. Use `RIM=factory`, `RIM=sport` or `RIM=dish` and `DROP=street` or `DROP=low` when running the exporter to bake other options. The Blender 4.3+ script writes an editable studio and JPEG into /tmp. It hides the driver in the studio. See the script header for output path overrides.
 
 ### Verification
 

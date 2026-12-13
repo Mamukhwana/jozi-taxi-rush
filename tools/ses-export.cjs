@@ -3,11 +3,13 @@
  * binary with packed PNG images. Run from any folder with Node 20+ and
  * @napi-rs/canvas installed (or available on NODE_PATH).
  *   node tools/ses-export.cjs /tmp/Sesfikile.glb
- * Optional RIM=mesh|sport|dish and DROP=street|low select the game fitment.
+ * Chrome mesh and factory height by default. RIM=factory|mesh|sport|dish
+ * and DROP=factory|street|low select the game fitment.
  */
 const cvs=require('@napi-rs/canvas'),fs=require('node:fs'),path=require('node:path')
 const {fileURLToPath,pathToFileURL}=require('node:url')
 const dest=path.resolve(process.argv[2]||'/tmp/Sesfikile.glb')
+const rim=process.env.RIM||'mesh'
 const dist=path.resolve(__dirname,'../dist')
 process.chdir(dist)
 const file=x=>String(x).startsWith('file:')?fileURLToPath(x):String(x)
@@ -64,21 +66,51 @@ const labels={
 function glazing(name){
   return name==='windshield'||name==='privacy'||name==='Lamp covers'
 }
+// UVs already follow glTF's top-left origin. Sample only the single lamp
+// shared by both sides, retaining a two-texel guard for bilinear filtering.
+// Never embed the full reference picture in the exported model.
+function cropOptics(m,uv){
+  const src=m.map?.image
+  if(!src||src.width!==1344||src.height!==858)return m
+  if(!uv.length||m.normalMap)throw Error('Unsupported headlamp UV layout')
+  const bounds=[src.width,src.height,0,0]
+  for(let i=0;i<uv.length;i++){
+    const axis=i%2,px=uv[i]*(axis?src.height:src.width)
+    bounds[axis]=Math.min(bounds[axis],Math.floor(px)-2)
+    bounds[axis+2]=Math.max(bounds[axis+2],Math.ceil(px)+2)
+  }
+  const [x,y,x1,y1]=bounds,w=x1-x,h=y1-y
+  if(w>src.width/3||h>src.height/3)throw Error('Unexpected headlamp crop')
+  const image=cvs.createCanvas(w,h)
+  image.getContext('2d').drawImage(src,-x,-y)
+  for(let i=0;i<uv.length;i+=2){
+    uv[i]=(uv[i]*src.width-x)/w
+    uv[i+1]=(uv[i+1]*src.height-y)/h
+  }
+  return {...m,map:{image}}
+}
 function material(m,part,hasUV){
   const key=m.uuid+part+hasUV
   if(materials.has(key))return materials.get(key)
   const glass=glazing(part),panel=['rear','paint','side','Pressed liftgate and lamp pods'].includes(part)
+  const chrome=part==='rim'&&rim==='mesh'
   const metal=part==='rim'||/polished|chrome|alloy|metal|reflector/i.test(part)
   const rubber=part==='rubber'||part==='shoulder'
   const name=labels[part]||({shoulder:'Sidewall and shoulder',rubber:'Radial tyre',rim:'Wheel metal'})[part]||part||m.name
   let alpha=m.opacity??1
   if(glass)alpha=part==='windshield' ? .27 : part==='privacy' ? .53 : .105
   const pbr={baseColorFactor:[...(m.color?.toArray()||[1,1,1]).map(x=>Math.min(1,x)),alpha],
-    metallicFactor:part==='rim' ? .23 : metal ? .62 : panel ? .055 : 0,
-    roughnessFactor:glass ? .085 : part==='rim' ? .34 : metal ? .23 : panel ? .295 : rubber ? .58 :
+    metallicFactor:chrome ? .71 : part==='rim' ? .23 : metal ? .62 : panel ? .055 : 0,
+    roughnessFactor:glass ? .085 : chrome ? .214 : part==='rim' ? .34 : metal ? .23 : panel ? .295 : rubber ? .58 :
       part==='interior' ? .68 : part==='Grille louvres' ? .54 : .398}
   const mat={name,pbrMetallicRoughness:pbr,doubleSided:true}
   if(m.map&&hasUV)pbr.baseColorTexture={index:texture(m.map,name)}
+  if(m.name==='H200 reflector cells'){
+    // Retain some of the baked chrome reflection in the shaded bowls,
+    // corresponding to the game's custom day shader.
+    mat.emissiveTexture=pbr.baseColorTexture
+    mat.emissiveFactor=[.43,.43,.43]
+  }
   if(m.normalMap&&hasUV)mat.normalTexture={index:texture(m.normalMap,name+' • normal'),texCoord:1,scale:m.normalScale.x*.72}
   if(m.alphaTest>0){mat.alphaMode='MASK';mat.alphaCutoff=m.alphaTest}
   else if(alpha<1||m.transparent)mat.alphaMode='BLEND'
@@ -119,7 +151,7 @@ function assemble(T,root){
         if(wheel){
           let r=0
           for(const i of [a,b,d])r+=Math.hypot(p.getY(i),p.getZ(i))
-          part=shoulder?'shoulder':r/3 < obj.position.y*({mesh:.822,sport:.83,dish:.846}[process.env.RIM]||.666)?'rim':'rubber'
+          part=shoulder?'shoulder':r/3 < obj.position.y*({mesh:.822,sport:.83,dish:.846}[rim]||.666)?'rim':'rubber'
         }
         if(!bins.has(part))bins.set(part,[])
         bins.get(part).push(a,reversed?d:b,reversed?b:d)
@@ -151,13 +183,14 @@ function assemble(T,root){
           }
           index.push(remap.get(id))
         }
+        const finish=part==='Twin headlamp reflectors'?cropOptics(mat,tex):mat
         const attributes={POSITION:attribute(positions,3,false,true)}
         if(normals.length)attributes.NORMAL=attribute(normals,3)
         if(colours.length)attributes.COLOR_0=attribute(colours,3)
         if(tex.length)attributes.TEXCOORD_0=attribute(tex,2)
         if(relief.length)attributes.TEXCOORD_1=attribute(relief,2)
         const name=role?role+(part==='rim'?' • Rim':part==='shoulder'?' • Shoulder and hub':' • Tyre'):labels[part]||part
-        const primitive={attributes,indices:attribute(index,1,true),material:material(mat,part,!!uv)}
+        const primitive={attributes,indices:attribute(index,1,true),material:material(finish,part,!!uv)}
         const mesh=doc.meshes.push({name,primitives:[primitive]})-1
         doc.nodes[0].children.push(doc.nodes.push({name,mesh,translation:origin.toArray(),extras:{part,role:role||''}})-1)
       }
@@ -177,7 +210,7 @@ function save(){
   const T=await import(pathToFileURL(path.join(dist,'three.module.js')))
   const {loadFleet,vehicle}=await import(pathToFileURL(path.join(dist,'fleet.js')))
   await loadFleet()
-  const root=vehicle('taxi',0xfafaf7,true,undefined,{rim:process.env.RIM||'factory',drop:process.env.DROP||'factory'})
+  const root=vehicle('taxi',0xfafaf7,true,undefined,{rim,drop:process.env.DROP||'factory'})
   root.userData.lod?.(0,false);root.userData.drive?.(0,0,0);root.userData.brake?.(false)
   assemble(T,root)
   if(doc.images.length<4)throw Error('Missing atlas images. Verify the desktop graphics assets.')

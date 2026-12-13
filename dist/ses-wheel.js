@@ -8,12 +8,13 @@ const TAU=2*Math.PI
 const finish={
   // bead, cap depth, stamp row, rim tint
   steel:[182,108,0,[1.18,1.13,1.06]],
-  mesh:[227,94,1,[1.015,1.01,1.]],
+  mesh:[227,89,1,[1.035,1.035,1.025]],
   sport:[229,91,2,[.94,.92,.96]],
   dish:[233,60,3,[1.14,1.075,.995]]
 }
 const castings=new Map(),skins=new WeakMap()
-let rubber
+let rubber,lowProfile
+export const hasSesTyre=wheel=>skins.has(wheel)
 
 // One 1024 x 512 sheet for all four options. The pattern repeats sixty-four
 // times around the rolling surface, with alternate left/right block offsets.
@@ -69,6 +70,18 @@ function pattern(){
     const disc=(r,col)=>{
       c.fillStyle=col;c.beginPath();c.arc(x,480,r,0,TAU);c.fill()
     }
+    if(k===1){
+      // Nickel bezel, satin silver face and a small gilt monogram.
+      const sheen=c.createLinearGradient(x-21,459,x+21,501)
+      for(const [n,col] of [[0,'#6e6861'],[.32,'#e5e4e1'],[.62,'#b2ae9f'],[1,'#f9f3e9']])sheen.addColorStop(n,col)
+      disc(31,'#454647');disc(28,'#b2b4b8');disc(25,'#464546')
+      disc(24,sheen);disc(21,'#4e4a46');disc(19,'#bcad91');disc(16,'#847a67');disc(13,'#ada288')
+      c.strokeStyle='#5b5141';c.lineWidth=2
+      for(const [w,h,y] of [[10,8,0],[3,8,0],[8,3,-3]]){
+        c.beginPath();c.ellipse(x,480+y,w,h,0,0,TAU);c.stroke()
+      }
+      continue
+    }
     disc(31,'#242529');disc(26,k?'#b6b5ab':'#444449')
     disc(24,'#17181c')
     const mark=(dy,col)=>{
@@ -101,6 +114,13 @@ function occlusion(mat,style){
       float bronze = 1.0-smoothstep(0.192,0.205,length(position.yz));
       vColor.rgb *= mix(vec3(1.),vec3(1.23,1.12,0.78),bronze);
     `)
+    // Tight glints run in opposite directions over the alternating
+    // facets when the camera moves. They fade with the incident light.
+    const polish=style==='mesh'?`
+        float streak=abs(rimRay.x*.67+rimRay.y*.46+rimRay.z*.54);
+        float highlight=1.-smoothstep(.018,.09,abs(streak-.52));
+        outgoingLight*=mix(1.,.89+.31*streak+.53*highlight,metal);
+    `:''
     shader.fragmentShader='varying float axleLight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       #ifdef USE_COLOR
         // Only the alloy and stamped metal have vertex colours. Keep the
@@ -111,12 +131,13 @@ function occlusion(mat,style){
         float metal=smoothstep(0.03,0.33,diffuseColor.r);
         vec3 gleam=mix(vec3(0.87,0.83,0.78),vec3(1.12,1.15,1.21),sky);
         outgoingLight*=mix(vec3(1.0),gleam+vec3(0.42*glint),metal);
+        ${polish}
       #endif
       outgoingLight*=axleLight;
       #include <opaque_fragment>
     `)
   }
-  mat.customProgramCacheKey=()=>style==='dish'?'ses-bronze-v1':'ses-axle-v1'
+  mat.customProgramCacheKey=()=>style==='mesh'?'ses-polished-v1':style==='dish'?'ses-bronze-v1':'ses-axle-v1'
   return mat
 }
 
@@ -126,6 +147,10 @@ export function prepareSesRubber(){
   rubber=occlusion(new T.MeshPhongMaterial({map,specular:0x323236,shininess:29}))
   if(!compact){rubber.bumpMap=map;rubber.bumpScale=.0016}
   rubber.name='Ses’fikile vulcanised rubber'
+  lowProfile=occlusion(rubber.clone())
+  lowProfile.color.setRGB(1.48,1.48,1.41)
+  lowProfile.specular.setHex(0x525353)
+  lowProfile.shininess=19
 }
 
 function shoulder(style,radius){
@@ -134,7 +159,7 @@ function shoulder(style,radius){
   const positions=[],uv=[],index=[]
   // Keep the narrower steel casing and use a slightly broader, flatter
   // shoulder for the low-profile fitments. Coordinates match rims.js.
-  const side=209+row*60,spread=style==='steel'?0:5
+  const side=209+row*60,spread=style==='steel'?0:style==='mesh'?2:5
   const path=[[-70,261,2],[-60,277,18],[-52,280.45,31],[53,280.45,174],
     [62+spread,277,191],[75+spread,264,203]]
   function ring(x,r,y,hub=false,join=true){
@@ -198,4 +223,5 @@ export function dressSesWheel(wheel,base,install=false){
     skins.set(wheel,skin)
     wheel.add(skin)
   }else skin.geometry=geometry
+  skin.material=style==='mesh'?lowProfile:rubber
 }

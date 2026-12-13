@@ -31,7 +31,8 @@ const amount={factory:0,street:.04,low:.075}
 const choices=Object.keys(rimNames)
 assert.deepEqual(choices,['factory','mesh','sport','dish'])
 assert.deepEqual(Object.keys(dropNames),Object.keys(amount))
-const seen=new Set(),fitted=new Set()
+const seen=new Set(),fitted=new Set(),shared=new Map()
+let sesChrome
 for(const type of Object.keys(taxiNames)){
   const cab=vehicle(type,0xfafaf7,true),classic=baseTaxi(type)==='siyaya'
   const wheels=cab.children.filter(o=>/^(tyre|(front|rear)-(right|left))$/.test(o.name))
@@ -76,6 +77,14 @@ for(const type of Object.keys(taxiNames)){
         assert.equal(geo,wheels[0].geometry)
         assert(Math.abs(geo.boundingBox.min.y+m.position.y)<1e-6)
         assert(Math.abs(geo.boundingBox.max.y-m.position.y)<1e-6)
+        if(type==='taxi'&&rim==='mesh'){
+          sesChrome??=geo
+          assert.equal(geo,sesChrome)
+        }else{
+          const key=baseTaxi(type)+'/'+rim
+          if(!shared.has(key))shared.set(key,geo)
+          assert.equal(geo,shared.get(key))
+        }
         if(!seen.has(geo)){
           seen.add(geo)
           assert(geo.index.count>3000)
@@ -99,5 +108,8 @@ for(const type of Object.keys(taxiNames)){
   assert.equal(other.getObjectByName('Passenger entrance').position.y,-.075)
   assert.equal(other.userData.fitment.rim,'mesh')
 }
-assert.equal(seen.size,6)
+assert.equal(shared.size,6)
+assert.equal(new Set(shared.values()).size,6)
+assert(sesChrome&&!Array.from(shared.values()).includes(sesChrome))
+assert.equal(seen.size,7)
 console.log(fitted.size+' minibus wheel and suspension setups passed.')

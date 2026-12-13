@@ -31,7 +31,7 @@ scene.cycles.transparent_max_bounces = 14
 scene.cycles.sample_clamp_indirect = 3.5
 scene.cycles.use_denoising = bool(getattr(__import__('_cycles'), 'with_openimagedenoise', False))
 scene.render.resolution_x = int(os.getenv('SES_WIDTH','1600'))
-scene.render.resolution_y = round(scene.render.resolution_x*2/3)
+scene.render.resolution_y = round(scene.render.resolution_x*1022/1600)
 scene.render.resolution_percentage = 100
 scene.render.image_settings.file_format='JPEG'
 scene.render.image_settings.quality=97
@@ -65,12 +65,12 @@ def glass(mat,role):
         n.location=(x,y)
         return n
     trans=node('BsdfTransparent',-250,150)
-    trans.inputs[0].default_value=(.91,.944,.96,1) if lens else ((.71,.778,.797,1) if cabin else (.495,.556,.562,1))
+    trans.inputs[0].default_value=(.91,.944,.96,1) if lens else ((.81,.834,.822,1) if cabin else (.64,.687,.684,1))
     gloss=node('BsdfGlossy',-250,-50)
     gloss.inputs['Color'].default_value=(.83,.91,.99,1)
-    gloss.inputs['Roughness'].default_value=.115 if lens else .072
+    gloss.inputs['Roughness'].default_value=.18 if lens else .045
     fresnel=node('Fresnel',-250,350)
-    fresnel.inputs['IOR'].default_value=1.5 if lens else 1.59
+    fresnel.inputs['IOR'].default_value=1.5 if lens else 1.55
     mix=node('MixShader',30,250)
     out=node('OutputMaterial',260,250)
     nt.links.new(fresnel.outputs[0],mix.inputs[0])
@@ -199,15 +199,47 @@ def area(name,loc,aim,watts,size,height,colour):
     o.location=loc
     target(o,aim)
     return o
-area('A   Overhead silk',(-2.7,2.8,6.5),(0,.6,.83),505,5.2,3.2,(1,.935,.878))
+area('A   Overhead silk',(-2.7,2.8,6.5),(0,.6,.83),480,5.2,3.2,(1,.935,.878))
 area('B   Offside rim',(3,-3.25,4.1),(.1,-.55,1),590,5,.72,(.93,.966,1))
 area('C   Near side reflection',(-4.4,-2.1,3.99),(0,-.85,1.3),199,5.6,.74,(.89,.931,1))
-area('D   Front softbox',(1.9,5.9,2.95),(.1,2.2,1.1),295,3.5,2.5,(1,.971,.945))
+area('D   Front softbox',(1.9,5.9,2.95),(.1,2.2,1.1),232,3.5,2.5,(1,.971,.945))
 area('E   Cove bounce',(2.3,-3.8,4.3),(4.95,-5.22,2),480,4.6,1.78,(.943,.964,1))
 
-area('F   Seat light',(0,.06,1.867),(0,.10,1.06),6,.83,2.99,(1,.904,.764))
-area('G   Cab fill',(0,1.96,1.785),(0,1.32,1.14),2.5,1.0,.41,(1,.893,.829))
+area('F   Seat light',(0,.06,1.867),(0,.10,1.06),12,.83,2.99,(1,.904,.764))
+area('G   Cab fill',(0,1.96,1.785),(0,1.32,1.14),4.5,1.0,.41,(1,.893,.829))
 area('H   Wheel fill',(-3.2,1.9,.51),(-.93,1.3,.37),38,1.8,.74,(1,.928,.859))
+
+# A segmented studio skylight and a strip of side windows appear only in
+# reflections. Keep the vehicle's paint, glass and interior independently editable.
+def reflection_cards(name,loc,u,v,columns,rows,colour):
+    points,polys=[],[]
+    for start,end in columns:
+        for low,high in rows:
+            n=len(points)
+            for i,j in [(start,low),(end,low),(end,high),(start,high)]:
+                points.append(Vector(loc)+i*Vector(u)+j*Vector(v))
+            polys.append((n,n+1,n+2,n+3))
+    panels=bpy.data.meshes.new(name)
+    panels.from_pydata(points,[],polys)
+    mat=bpy.data.materials.new(name)
+    mat.use_nodes=True
+    mat.cycles.emission_sampling='NONE'
+    nodes=mat.node_tree.nodes
+    nodes.remove(nodes.get('Principled BSDF'))
+    emission=nodes.new('ShaderNodeEmission')
+    emission.inputs['Color'].default_value=(*colour,1)
+    mat.node_tree.links.new(emission.outputs[0],nodes.get('Material Output').inputs[0])
+    panels.materials.append(mat)
+    obj=bpy.data.objects.new(name,panels)
+    lights.objects.link(obj)
+    obj.visible_camera=obj.visible_shadow=obj.visible_diffuse=obj.visible_transmission=False
+    obj.display_type='WIRE'
+reflection_cards('I   Skylight',(0,1.45,4.24),(1,.1,0),(-.07,1,0),
+                 [(-.32,.63),(.92,1.1),(1.28,2.28),(2.42,3.2),(3.55,3.67),(3.82,5.6)],
+                 [(-.88,1.26),(1.51,2.93)],(.91,.846,.785))
+reflection_cards('J   Side windows',(-3.10,0,2.13),(0,-1,0),(0,.14,1),
+                 [(1,2.24),(2.48,3.68),(3.87,5.18),(5.51,6.71),(6.86,8.41)],
+                 [(.08,.16),(.26,.87)],(.48,.526,.65))
 def camera(name,location,look,lens):
     data=bpy.data.cameras.new(name)
     o=bpy.data.objects.new(name,data)
@@ -217,21 +249,26 @@ def camera(name,location,look,lens):
     data.clip_start=.08
     target(o,look)
     return o
-hero=camera('Front • Passenger side',(-5.77,7.71,1.40),(0,.365,1.056),64)
+# Calibrated 1344 x 858 approval frame with distinct horizontal and
+# vertical pixel focal lengths. glTF import maps (x,y,z) to (x,-z,y).
+squeeze=.94541959
+scene.render.pixel_aspect_x=1/squeeze
+scene.render.pixel_aspect_y=1
+hero=camera('Front • Passenger side',(-6.614505,9.123632,1.125038),
+            (.273951,.211751,1.119632),35*3266.916279*squeeze/1344)
+hero.data.sensor_fit='HORIZONTAL'
+hero.data.sensor_width=35
 camera('Side • Passenger side',(-12.72,.04,1.25),(0,.04,1.125),69)
 camera('Rear • Driver side',(7.6,-8.7,1.95),(0,-.305,1.099),64)
 camera('Cabin • Dashboard',(0,.05,1.697),(0,2.15,1.315),24)
 camera('Cabin • Passenger seats',(0,1.17,1.774),(0,-2.21,1.346),22)
 scene.camera=hero
 bpy.context.view_layer.update()
-def bounds():
-    xy=[world_to_camera_view(scene,hero,o.matrix_world@v.co) for o in meshes for v in o.data.vertices]
-    return min(i.x for i in xy),max(i.x for i in xy),min(i.y for i in xy),max(i.y for i in xy)
-left,right,bottom,top=bounds()
-hero.data.lens*=min(.899/(right-left),.811/(top-bottom))
-left,right,bottom,top=bounds()
-hero.data.shift_x=(left+right)/2-.5
-hero.data.shift_y=((bottom+top)/2-.505)*scene.render.resolution_y/scene.render.resolution_x
+def reference_position(pt):
+    xy=world_to_camera_view(scene,hero,pt)
+    return round(xy.x*1344),round((1-xy.y)*858)
+print("Projected wheel centres in reference image", {
+    name:reference_position(obj.matrix_world.translation) for name,obj in hubs.items()})
 for area in bpy.context.screen.areas:
     if area.type=='VIEW_3D':
         space=area.spaces.active

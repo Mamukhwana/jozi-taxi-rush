@@ -449,8 +449,11 @@ export class World{
         const x=c.x-p.x,z=c.z-p.z,along=x*dx+z*dz
         if(along>1.65&&along<r+2.7&&Math.abs(x*dz-z*dx)<2.25)c.mesh.visible=false
       }
-      cam.position.set(cx,height,cz)
-      cam.lookAt(p.x,small?1.19:1.34,p.z)
+      // Match the studio's passenger-side view using the moving taxi
+      // as the origin. Keep building clearance and drag-to-orbit active.
+      const ses=this.kind==='taxi',offset=ses?-.404*Math.sin(2*angle):0
+      cam.position.set(cx+dz*offset,height,cz-dx*offset)
+      cam.lookAt(p.x+dz*offset,ses?1.125-p.dropMetres*.5:small?1.19:1.34,p.z-dx*offset)
       const framing=Math.max(1,1.54/cam.aspect)*r/Math.max(3,Math.hypot(cx-p.x,cz-p.z))
       cam.fov=clamp(2*Math.atan(.286745*framing/zoom)*180/Math.PI,17,116)
     }

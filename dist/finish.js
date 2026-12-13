@@ -36,13 +36,14 @@ export function finishVehicle(model){
       if(!mat||treated.has(mat))continue
       const name=mat.name||''
       const glass=/glass|glaz|windshield/i.test(name)
+      const sesGlass=name.startsWith('Sesfikile ')&&glass
       const trim=/chrome|metal|wheel-rim|reflector|polished/i.test(name)
       const paint=/paint|enamel|bodywork|bodycolour|coachwork/i.test(name)
       if(!(glass||paint||trim)||!mat.isMeshPhongMaterial&&!mat.isMeshStandardMaterial)continue
       treated.add(mat)
       mat.userData.surface=glass?2:paint?1:3
       const prev=mat.onBeforeCompile.bind(mat),prevKey=mat.customProgramCacheKey.bind(mat)
-      const layer=glass?'glass':trim?'trim':'paint'
+      const layer=sesGlass?'ses-pane':glass?'glass':trim?'trim':'paint'
       mat.onBeforeCompile=(s,r)=>{
         prev(s,r)
         if(!radiance.value)return
@@ -83,8 +84,22 @@ export function finishVehicle(model){
           // the viewing ray changes. The drive uses its live probe.
           if(showroom>.9995){
             vec2 st=vec2(fract(.48+.38*carRay.x+.34*carRay.z+.13*(carWorld.x+carWorld.z)),clamp(.51+.40*(heightOnRoad-1.26)+.16*carRay.y,.46,.99));
+            ${sesGlass?`
+            float screen=smoothstep(.38,.78,abs(carN.z));
+            // Sweep the buildings up the glass on a different tangent
+            // from the flat side panels. Keep the lower glass transparent.
+            st.x=fract(.24+.21*(carRay.x+.5*carRay.z)+.18*carWorld.z+.22*carWorld.x-.136*(heightOnRoad-1.32));
+            st.y=clamp(.769+.285*(heightOnRoad-1.53)+.028*carRay.y,.55,.986);
+            `:''}
             vec3 streetImage=texture2D(forecourt,st).rgb;
+            ${sesGlass?`
+            float paneL=dot(streetImage,vec3(.22,.68,.1));
+            streetImage=mix(streetImage,vec3(paneL),.80)*vec3(.74,.88,1.02);
+            float clarity=(.115+.11*screen+.20*smoothstep(1.51,1.84,heightOnRoad)+.17*fres);
+            outgoingLight*=vec3(.30,.37,.43);
+            `:`
             float clarity=${glass?'.42+.18*fres':trim?'.11':'.056+.093*(1.-smoothstep(.04,.44,tone))'};
+            `}
             outgoingLight=mix(outgoingLight,streetImage*vec3(.79,.91,.99),clarity);
           }
           #include <opaque_fragment>

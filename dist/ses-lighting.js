@@ -52,12 +52,15 @@ export function studioLights(scene,gl){
       lamp.renderOrder=20;blooms.add(lamp)
     }
   }
-  return (on,dz,drop,cabin)=>{
+  return (on,dz,drop,cabin,approval)=>{
     if(gl)for(let j=0;j<keys.length;j++){
       const light=keys[j]
       light.intensity=on?[.51,.94,.98,.22][j]:originals[j][0]
       if(on)light.color.setHex([0x8aa8f8,0xffd9ae,0x85b6ff,0xefe5ee][j])
-      else light.color.copy(originals[j][1])
+      else if(approval){
+        light.intensity=[1.75,1.96,1.08,.53][j]
+        light.color.setHex([0xebf2ff,0xfff7f0,0xe5edff,0xffffff][j])
+      }else light.color.copy(originals[j][1])
     }
     blooms.visible=on&&!cabin
     if(!blooms.visible)return
