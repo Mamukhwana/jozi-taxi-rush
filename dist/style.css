@@ -168,11 +168,6 @@ dialog.pause .actions button:nth-child(2){font-size:clamp(14px,3.8vw,18px)}
 #radio.playing:hover svg{stroke:currentColor}
 body:not(.play) #radio svg{stroke:currentColor}
 dialog a{color:#ffda5e;text-underline-offset:3px}
-@media(max-height:480px) and (orientation:landscape){
-  #photoSave{left:auto;right:max(12px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));transform:none;padding:4px}
-  #photoSave #photoHint{display:none}
-  #photoSave button{font-size:15px;padding:0 12px}
-}
 dialog.garage{width:min(92vw,690px);padding:clamp(20px,3vw,36px)}
 dialog.garage h2,dialog.stereo h2{font-size:clamp(29px,4vw,46px)}
 .stage{position:relative;background:radial-gradient(ellipse 65% 24% at 55% 85%,#77818b55,transparent),linear-gradient(#18212f00 30%,#424d55 68%,#56636d 69%,#18212c);border-radius:10px;overflow:hidden}
@@ -245,3 +240,8 @@ dialog.garage{width:min(94vw,103vh,940px);padding:clamp(18px,3.25vh,36px)}
 @media(max-width:660px){#models.others{display:grid;grid-template-columns:1fr 1fr}#spinHint{font-size:13px;bottom:6px;right:6px}.angles button{font-size:15px;padding:6px 8px}.fleet-tabs{margin-top:12px}.garage h2{font-size:clamp(24px,6.9vw,35px)}}
 @media(max-height:550px) and (orientation:landscape){dialog.garage{width:min(97vw,131vh);padding:9px 16px}.garage .eyebrow{display:none}.fleet-tabs{margin:0 0 4px}.angles{margin:3px 0}.angles button,.fleet-tabs button{font-size:14px;padding:3px 9px}#models{margin:4px 0}#models button,.garage .actions button{min-height:32px;padding:4px;font-size:16px}.garage .actions{margin:6px 0 0}#turntable{max-height:43vh}}
 dialog.map .actions button{font-size:clamp(15px,3.5vw,19px);min-width:143px}.actions[hidden]{display:none}
+@media(max-height:480px) and (orientation:landscape){
+  #photoSave{left:auto;right:max(12px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));transform:none;padding:4px}
+  #photoSave #photoHint{display:none}
+  #photoSave button{font-size:15px;padding:0 12px}
+}
