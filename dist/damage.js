@@ -182,12 +182,15 @@ function bend(geo,hits){
 const width=1792,height=1024,scale=220
 const atlasX=(side,t)=>(side?2.80+t*.92:6.8+t)*scale
 const atlasY=(positive,y)=>(positive?512:0)+y*scale
-function abrasion(hits,previous){
-  const bytes=previous?.map.image.data||new Uint8Array(width*height*4)
+function abrasion(hits,previous,traffic){
+  // Keep impact coordinates in atlas units, but sample traffic scuffs
+  // at quarter resolution. The full-size sheet is reserved for the taxi.
+  const stride=traffic?4:1,w=width/stride,hgt=height/stride
+  const bytes=previous?.map.image.data||new Uint8Array(w*hgt*4)
   if(previous)bytes.fill(0)
   const words=new Uint32Array(bytes.buffer)
   // Transparent pixels carry the appropriate edge colour for mipmapping.
-  for(let row=0;row<2;row++)words.fill(0x00e2ddd0,(row*512+248)*width,(row+1)*512*width)
+  for(let row=0;row<2;row++)words.fill(0x00e2ddd0,(row*512+248)*w/stride,(row+1)*512*w/stride)
   let seed=1
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
   const jitter=()=>rand()-.5
@@ -195,11 +198,11 @@ function abrasion(hits,previous){
   function ink(x,y,r,c,alpha){
     const x0=Math.max(left,Math.floor(x-r)),x1=Math.min(right,Math.ceil(x+r))
     const y0=Math.max(bottom,Math.floor(y-r)),y1=Math.min(top,Math.ceil(y+r))
-    for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++){
+    for(let j=y0;j<=y1;j+=stride)for(let i=x0;i<=x1;i+=stride){
       const d=square(x-i)+square(y-j)
       if(d>square(r+.5))continue
       const a=alpha*clamp(r+.5-Math.sqrt(d),0,1)
-      const k=(j*width+i)*4
+      const k=(Math.floor(j/stride)*w+Math.floor(i/stride))*4
       const b=(1-a)*bytes[k+3]/255,total=a+b
       if(!total)continue
       bytes[k]=((c>>16)*a+bytes[k]*b)/total
@@ -311,7 +314,7 @@ function abrasion(hits,previous){
     fracture(cx,cy,scale*(.123+.293*(s-.43)))
   }
   if(previous){previous.map.needsUpdate=true;return previous}
-  const map=new T.DataTexture(bytes,width,height)
+  const map=new T.DataTexture(bytes,w,hgt)
   map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter
   map.magFilter=T.LinearFilter;map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4;map.needsUpdate=true
@@ -440,7 +443,7 @@ export function showDamage(root,game){
     const body=panel?new T.Box3().setFromBufferAttribute(panel.geometry.attributes.position):null
     const snapshot=game.dents.map(({x,z,strength})=>({x,z,strength}))
     const hits=snapshot.map(h=>impact(h,classic,body,game.model))
-    state={snapshot,hits,variants:[],mat:abrasion(hits,previous),frame:root.getObjectByName('Passenger entrance')}
+    state={snapshot,hits,variants:[],mat:abrasion(hits,previous,game.model),frame:root.getObjectByName('Passenger entrance')}
     states.set(root,state)
   }
   state.opened=!!state.frame?.visible

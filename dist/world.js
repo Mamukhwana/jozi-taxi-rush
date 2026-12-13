@@ -184,6 +184,7 @@ export class World{
     this.rivalView=rivalView(scene,cpu)
     this.walkView=walkingView(scene,cpu)
     this.towing=towingScene(scene,cpu)
+    this.active=new Set();this.spares=new Map()
     this.insurance=insuranceFleet(scene,cpu,c=>this.makeCar(c),this.spares)
     this.roadblock=createBlock()
     this.shadow(this.roadblock.userData.car,'quest',false)
@@ -193,7 +194,6 @@ export class World{
     this.routeGroup=new T.Group();scene.add(this.routeGroup)
     this.guide=guidance(this.routeGroup)
     this.photo=null
-    this.active=new Set();this.spares=new Map()
     this.view=0;this.cameraYaw=null;this.profile='Auto'
     this.budget=new FrameBudget(cpu,compact)
     this.resize()

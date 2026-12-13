@@ -29,6 +29,7 @@ for(const model of ['polo','quest','hilux','citi','sedan','suv','bakkie','hatch'
  const geo=car.children.map(x=>x.geometry)
  showDamage(car,{damage:60,dents:[{x:0,z:1,strength:1}],model})
  assert.ok(geo.some((x,i)=>x!==car.children[i].geometry)&&car.getObjectByName("Collision marks"),model)
+ assert.equal(car.getObjectByName("Collision marks").material.map.image.data.byteLength,448*256*4)
  showDamage(car,{damage:0})
  geo.forEach((x,i)=>assert.equal(car.children[i].geometry,x))
 }
