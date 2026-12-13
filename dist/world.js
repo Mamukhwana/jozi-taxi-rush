@@ -454,7 +454,22 @@ export class World{
       const ses=this.kind==='taxi',offset=ses?-.404*Math.sin(2*angle):0
       cam.position.set(cx+dz*offset,height,cz-dx*offset)
       cam.lookAt(p.x+dz*offset,ses?1.125-p.dropMetres*.5:small?1.19:1.34,p.z-dx*offset)
-      const framing=Math.max(1,1.54/cam.aspect)*r/Math.max(3,Math.hypot(cx-p.x,cz-p.z))
+      // Clear only the foreground furniture. The road must still extend
+      // to the foot of the frame, especially on portrait screens.
+      const range=Math.hypot(cx-p.x,cz-p.z)
+      if(ses)for(const o of this.scene.userData.streetFurniture||[]){
+        const bounds=o.userData.curbBounds
+        if(!o.visible||!bounds)continue
+        for(const [x,z,w,d] of bounds){
+          const along=(x-p.x)*dx+(z-p.z)*dz
+          const side=(x-p.x)*dz-(z-p.z)*dx-offset
+          if(along>1.4&&along<range+1&&Math.abs(side)<1.85+Math.abs(dz)*w+Math.abs(dx)*d){
+            o.visible=false // renderStreet restores slot visibility each frame
+            break
+          }
+        }
+      }
+      const framing=Math.max(1,1.54/cam.aspect)*r/Math.max(3,range)
       cam.fov=clamp(2*Math.atan(.286745*framing/zoom)*180/Math.PI,17,116)
     }
     this.walkView(game,cam,dt)

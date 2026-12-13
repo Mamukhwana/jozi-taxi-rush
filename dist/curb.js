@@ -290,6 +290,8 @@ export function curb(b,Batch,sign,cpu){
     }
   }
   if(!solid.v.length)return
+  // Keep only the furniture footprints before street.js adds pedestrians.
+  g.userData.curbBounds=occupied.slice()
   const large=solid.add(g,true)
   large.userData.shadowCaster=true
   large.layers.enable(1)

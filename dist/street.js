@@ -333,6 +333,7 @@ export function* buildStreets(scene,cpu,environment){
   const base=scene.children.at(-1)
   boundary().add(scene)
   let area=new T.Group();scene.add(area)
+  const streetFurniture=scene.userData.streetFurniture=[]
   function slot(o,p,r,update){
     if(!update){
       o.updateMatrixWorld(true)
@@ -385,7 +386,10 @@ export function* buildStreets(scene,cpu,environment){
     slot(obj,b,b.rank?(cpu?155:320):(cpu?262:535))
     slot(pavement(b),b,cpu?167:370)
     const furniture=curb(b,Batch,sign,cpu)
-    if(furniture)slot(furniture,b,b.rank||b.newtown?(cpu?155:264):(cpu?99:173))
+    if(furniture){
+      streetFurniture.push(furniture)
+      slot(furniture,b,b.rank||b.newtown?(cpu?155:264):(cpu?99:173))
+    }
     // Reserve the solid footprint of street furniture before scattering
     // people. Keep the random sequence independent of placement retries.
     const occupied=furniture?.userData.occupied||[],g=new T.Group()
