@@ -1,4 +1,4 @@
-import {compact,compactSky} from './device.js'
+import {compact,compactSky,displaySize} from './device.js'
 import {FrameBudget} from './performance.js'
 import {rivalView} from './rivals.js'
 import {strikeScene} from './strike.js'
@@ -148,6 +148,7 @@ function guidance(scene){
 }
 export class World{
   constructor(canvas,deferred=false,initial='taxi'){
+    this.surface=canvas
     let gl=null
     try{gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'})}catch{}
     let cpu=this.cpu=!gl
@@ -165,7 +166,7 @@ export class World{
       scene.children.forEach(o=>{if(o.isLight)o.layers.enable(1)})
       renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
       sun.castShadow=true
-      const size=innerWidth>=1200&&renderer.capabilities.maxTextureSize>=3072?3072:2048
+      const size=displaySize(canvas)[0]>=1200&&renderer.capabilities.maxTextureSize>=3072?3072:2048
       sun.shadow.mapSize.set(size,size);sun.shadow.normalBias=.04;sun.shadow.bias=-.00009
       Object.assign(sun.shadow.camera,{near:.5,far:345,left:-67,right:67,top:67,bottom:-67})
       sun.shadow.camera.updateProjectionMatrix()
@@ -284,7 +285,8 @@ export class World{
     this.cameraYaw=null
   }
   resize(){
-    let w=innerWidth,h=innerHeight
+    const [w,h]=displaySize(this.surface)
+    this.viewWidth=w;this.viewHeight=h
     const high=this.profile==='High'||!!this.photo
     const [limit,scale,shadow,count,lod,fast]=this.budget.settings(this.profile,this.photo)
     this.carLimit=count;this.lodScale=lod;this.fast=fast

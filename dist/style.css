@@ -125,7 +125,7 @@ body.play .circle:hover{background:#364557}
  #prompt,#toast{font-size:17px;white-space:normal;width:max-content;max-width:94%;text-align:center}
  .keytips{display:none}
 }
-@media(pointer:coarse),(max-width:680px){
+@media(pointer:coarse),(max-width:680px),(max-height:520px) and (max-width:980px){
  .keytips{display:none}
  .touch{position:absolute;display:flex;gap:8px;align-items:end;bottom:max(20px,env(safe-area-inset-bottom));font:normal 18px Cond;text-transform:uppercase}
  .touch button{background:#111c29c2;border:1px solid #ffffff83;border-radius:16px;width:clamp(52px,10vw,80px);height:clamp(60px,10vw,80px);display:grid;place-items:center;text-transform:uppercase}

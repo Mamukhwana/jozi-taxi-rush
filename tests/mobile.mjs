@@ -137,3 +137,16 @@ const failed={draw(){throw Error('lost frame')}}
 assert.throws(()=>World.prototype.present.call(failed,game,1/60,previous,.4),/lost frame/)
 assert.deepEqual(game.p,pose,'Render failure must not perturb physics')
 console.log('Mobile files, multi-touch steering, walking and frame interpolation verified.')
+
+// In an embedded viewport, the host window can have a different aspect.
+// Portrait, landscape and a subsequent return must all be undistorted.
+const screen={cpu:true,renderer:{setSize(w,h){screen.w=w;screen.h=h}},
+  budget:{settings:()=>[720000,1,0,28,1,true]},camera:{updateProjectionMatrix(){}}}
+globalThis.devicePixelRatio=2
+for(const [clientWidth,clientHeight] of [[390,844],[844,390],[390,844]]){
+  screen.surface={clientWidth,clientHeight}
+  World.prototype.resize.call(screen)
+  close(screen.camera.aspect,clientWidth/clientHeight)
+  assert(Math.abs(screen.w/screen.h-screen.camera.aspect)<.006)
+}
+delete globalThis.devicePixelRatio

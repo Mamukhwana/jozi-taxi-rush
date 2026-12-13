@@ -29,7 +29,7 @@ const $=id=>document.getElementById(id)
 const dialog=$('dialog'),audio=new TaxiAudio(),canvas=$('road'),ctx=$('gps').getContext('2d')
 const stereo=new TaxiStereo(audio)
 const keys={},keymap={KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',KeyH:'horn',Space:'brake'}
-const touch=()=>matchMedia('(pointer:coarse),(max-width:680px)').matches
+const touch=()=>matchMedia('(pointer:coarse),(max-width:680px),(max-height:520px) and (max-width:980px)').matches
 const read=(key)=>{try{return localStorage.getItem('jozi-'+key)}catch{return null}}
 const store=(key,value)=>{try{localStorage.setItem('jozi-'+key,value)}catch{}}
 const money=n=>(n<0?'−':'')+'R'+Math.abs(Math.round(n)).toLocaleString('en-ZA')
@@ -672,8 +672,8 @@ canvas.onpointerdown=e=>{
 }
 canvas.onpointermove=e=>{
   if(!dragPhoto||!world?.photo)return
-  world.photo.angle=dragPhoto.angle-6*(e.clientX-dragPhoto.x)/innerWidth
-  world.photo.height=clamp(dragPhoto.height+8*(e.clientY-dragPhoto.y)/innerHeight,.48,8.5)
+  world.photo.angle=dragPhoto.angle-6*(e.clientX-dragPhoto.x)/world.viewWidth
+  world.photo.height=clamp(dragPhoto.height+8*(e.clientY-dragPhoto.y)/world.viewHeight,.48,8.5)
   redrawPhoto()
 }
 canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>{dragPhoto=null}
@@ -871,7 +871,7 @@ function frame(now){
     nextHud=now+(compact?32:22)
   }
   show('cockpit',inCab);document.body.classList.toggle('cab',inCab)
-  if(inCab)cockpit(game.p,innerWidth,innerHeight,audio.motor?.rpm)
+  if(inCab)cockpit(game.p,world.viewWidth,world.viewHeight,audio.motor?.rpm)
   if(mode==='driving')schedule()
 }
 async function fullscreen(){
@@ -963,10 +963,12 @@ document.addEventListener('visibilitychange',()=>{
   if(panel==='stereo')stereo.active(!document.hidden)
 })
 let layoutFrame
-addEventListener('resize',()=>{
+function layoutChanged(){
   cancelAnimationFrame(layoutFrame)
   layoutFrame=requestAnimationFrame(()=>{
     if(mode==='home')fitTitle()
     if(world){world.resize();redrawPhoto()}
   })
-})
+}
+addEventListener('resize',layoutChanged)
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(layoutChanged).observe(document.body)
