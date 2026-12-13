@@ -1,0 +1,118 @@
+/* One set of controls for the interactive model and the design sheet. */
+dialog.garage {
+  width:min(95vw,139dvh,1130px);
+  padding:clamp(18px,3dvh,32px);
+}
+.garage button {touch-action:pan-y}
+.garage .fleet-tabs {gap:clamp(14px,2vw,26px);min-height:36px}
+#lookSwitch {margin-left:auto;display:flex;align-items:center;border:1px solid #ffffff30;background:#0d141be6;padding:3px;border-radius:9px}
+#lookSwitch button {font:17px/1 Cond;letter-spacing:.02em;border:none;border-radius:6px;padding:6px 16px}
+#lookSwitch button[aria-pressed=true] {color:#12181f;background:var(--gold)}
+#lookCode {font:18px Cond;color:var(--gold);letter-spacing:.06em;padding:0 13px 0 10px;border-right:1px solid #ffffff39;margin-right:4px}
+.fleet-view {display:grid;grid-template-columns:minmax(0,2.25fr) minmax(227px,1fr);gap:clamp(14px,2vw,28px)}
+.garage .fleet-preview .stage {width:100%;aspect-ratio:15/7}
+.garage .fleet-preview #turntable {width:100%;height:100%;max-height:none}
+#conceptView {width:100%;height:100%;background-color:#0b1118;background-size:201.8% 201.8%;display:grid;place-items:center;position:relative}
+#conceptView::before {content:"";position:absolute;inset:0;background:#0d141b66;backdrop-filter:blur(19px);-webkit-backdrop-filter:blur(19px)}
+#lookFrame {width:70%;aspect-ratio:3/2;overflow:hidden;position:relative;box-shadow:0 0 22px #0004}
+#lookPhoto {display:block;position:absolute;width:201.8%;height:201.8%;left:var(--x);top:var(--y)}
+#lookNote,#lookAngles {display:flex;align-items:center;justify-content:center;min-height:33px;margin:9px 0}
+#lookNote {text-align:center;font:16px/1.1 Cond;color:#d6dee6}
+#rimChoices {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#rimChoices button {
+  font:17px/1.05 Cond;
+  min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;
+  padding:7px 3px;border:1px solid #ffffff39;border-radius:9px;background:#0f151c;
+}
+#rimChoices i {
+  display:block;flex-shrink:0;
+  width:clamp(46px,4.8vw,72px);aspect-ratio:1;
+  clip-path:circle(44.3% at 50% 49%);
+  background-image:url(look-rims.webp);background-size:200% 200%;
+}
+#rimChoices button[aria-pressed=true] {border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold);color:var(--gold);background:#ffcb100e}
+#rimChoices button:hover,.garage #models button:hover {background:#ffffff15}
+.fleet-picker {display:flex;flex-direction:column;min-width:0}
+.garage .fleet-picker #models {
+  display:grid;grid-template-columns:1fr;grid-auto-rows:1fr;
+  flex:1;gap:6px;margin:0;
+}
+.garage .fleet-picker #models button {
+  justify-content:flex-start;gap:12px;text-align:left;
+  font:normal clamp(16px,1.4vw,20px)/1.07 Cond;
+  padding:6px 12px;min-width:0;
+}
+.garage .fleet-picker #models span {display:block;min-width:1.35em;text-align:center;color:#9baabd;opacity:1}
+.garage .fleet-picker #models [aria-pressed=true] span {color:var(--gold)}
+.garage #fitments {margin:10px 0 0}
+.garage #fitments label {flex-direction:row;align-items:center}
+@media (max-width:1020px),(max-height:725px) {
+  #rimChoices button {flex-direction:column;font-size:15px;gap:2px;padding:4px 1px 6px}
+  #rimChoices i {width:44px}
+  .garage .fleet-picker #models {gap:5px}
+  .garage .fleet-picker #models button {font-size:16px;padding:5px 6px;gap:6px}
+  .garage #fitments select {font-size:15px;padding:6px}
+  #lookAngles,#lookNote {margin:5px 0}
+}
+@media (max-width:740px) and (orientation:portrait),(max-width:510px) {
+  dialog.garage {width:min(96vw,558px);padding:14px}
+  .garage #close {width:33px;height:33px;top:12px;right:12px}
+  .garage #panelTitle {margin:5px 0 10px;font-size:clamp(24px,7vw,32px)}
+  .garage .fleet-tabs {gap:12px;margin:0 0 8px}
+  .garage .fleet-tabs button,#lookSwitch button {font-size:16px}
+  #lookSwitch button {padding:7px 11px}
+  #lookCode {padding:0 10px 0 7px;font-size:16px}
+  .fleet-view {display:block}
+  #rimChoices {gap:6px}
+  #rimChoices button {font-size:14px}
+  #rimChoices i {width:clamp(40px,13vw,55px)}
+  .garage .fleet-picker #models {
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0 0;
+  }
+  .garage .fleet-picker #models button {font-size:15px;min-height:40px;line-height:1.03}
+  .garage .fleet-picker #models span {min-width:1em}
+  .garage #fitments select {max-width:58%;margin-left:auto}
+  #lookNote {font-size:15px}
+  .garage .actions {margin-top:11px}
+  .garage .actions button {min-width:0;min-height:42px}
+}
+@media (max-width:375px) {
+  dialog.garage {padding:11px}
+  .garage .fleet-tabs {gap:10px}
+  .garage .fleet-tabs button,#lookSwitch button {font-size:15px}
+  #lookSwitch button {padding:6px 8px}
+  #lookCode {padding:0 7px 0 4px}
+  #lookAngles button {padding:5px 7px}
+  #rimChoices button {font-size:13px}
+  .garage .fleet-picker #models button {font-size:14px;min-height:37px;gap:4px}
+  .garage .fleet-picker #models span {display:none}
+}
+@media (max-height:660px) and (orientation:landscape) and (min-width:511px) {
+  dialog.garage {width:min(96vw,180dvh,920px);max-height:97dvh;padding:9px 15px}
+  .garage #panelKicker,.garage #panelTitle {display:none}
+  .garage #close {width:30px;height:30px;top:8px;right:12px}
+  .garage .fleet-tabs {min-height:30px;margin:0 39px 6px 0}
+  .garage .fleet-tabs button,.garage #lookSwitch button,#lookCode {font-size:15px}
+  .garage #lookSwitch button {padding:4px 12px}
+  .fleet-view {grid-template-columns:minmax(0,2fr) minmax(195px,1fr);gap:10px}
+  #lookNote,#lookAngles {min-height:26px;margin:3px 0;font-size:14px}
+  #lookAngles button {font-size:14px;padding:4px 9px}
+  #rimChoices {gap:4px}
+  #rimChoices button {font-size:13px;padding:1px 1px 4px;gap:0}
+  #rimChoices i {width:clamp(32px,8.5dvh,46px)}
+  .garage .fleet-picker #models {gap:3px}
+  .garage .fleet-picker #models button {font-size:14px;padding:3px;min-height:24px}
+  .garage #fitments {margin-top:5px}
+  .garage #fitments label {font-size:14px;gap:6px}
+  .garage #fitments select {font-size:14px;padding:3px}
+  .garage .actions {margin-top:6px}
+  .garage .actions button {min-height:34px}
+}
+@media (max-height:375px) and (orientation:landscape) and (min-width:511px) {
+  dialog.garage {width:min(97vw,174dvh);padding:5px 12px}
+  .garage .fleet-tabs {margin-bottom:4px}
+  .garage #close {top:5px}
+  .garage .fleet-picker #models button {min-height:21px;padding:2px}
+  .garage .actions {margin-top:4px}
+  .garage .actions button {min-height:30px}
+}

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en-ZA"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#12181e">
+<title>Jozi Taxi Rush · Johannesburg CBD</title>
+<meta name="description" content="Drive a minibus taxi through Johannesburg CBD. Beat the traffic, pick up passengers and finish a timed shift at Bree Taxi Rank.">
+<link rel="icon" href="icon.svg">
+<link rel="preload" as="image" href="cover.webp">
+<link rel="preload" as="font" type="font/woff2" href="title.woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="radio.css"><link rel="stylesheet" href="city.css"><link rel="stylesheet" href="insights.css">
+<link rel="stylesheet" href="gallery.css">
+<link rel="stylesheet" href="drive.css">
+<link rel="preload" as="font" type="font/woff2" href="body.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="condensed.woff2" crossorigin>
+<link rel="modulepreload" href="game.js">
+<link rel="modulepreload" href="three.module.js">
+<link rel="modulepreload" href="world.js">
+<link rel="modulepreload" href="cockpit.js">
+</head><body>
+<svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="van" viewBox="0 0 28 24"><path d="M2 17V6.5C2 5.1 3 4 4.5 4h15.7c1.3 0 2 .5 2.6 1.7L26 12v5h-2.5m-5 0h-9m-5 0H2M2 11h23M10 4v7m7.5-7v7"/><circle cx="7" cy="17.4" r="2.5"/><circle cx="21" cy="17.4" r="2.5"/></symbol>
+<symbol id="note" viewBox="0 0 24 24"><path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="5.5" cy="17.5" rx="3.5" ry="3"/><ellipse cx="17.5" cy="15.5" rx="3.5" ry="3"/></symbol>
+<symbol id="skip" viewBox="0 0 24 24"><path d="M5 5v14l11-7z" fill="currentColor" stroke="none"/><path d="M18 5v14" stroke-width="3"/></symbol>
+<symbol id="audio" viewBox="0 0 24 24"><path d="M3 9h4l5-4.5v15L7 15H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4.5v15L7 15H3zM16 9l6 6m0-6-6 6"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></symbol>
+<symbol id="exitfull" viewBox="0 0 24 24"><path d="M4 8h4V4m8 0v4h4M8 20v-4H4m16 0h-4v4"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 3.4a1.4 1.4 0 012.1-1.2l14 8.6a1.4 1.4 0 010 2.4l-14 8.6A1.4 1.4 0 015 20.6z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" stroke-linecap="butt" d="M8 4v16M16 4v16"/></symbol>
+<symbol id="gamepad" viewBox="0 0 24 24"><path d="M7 6c-3 0-4.2 1.9-5 6.5s-.4 6.2 1.4 6.2c1.6 0 2.7-1.6 4.5-3.3h8.2c1.8 1.7 2.9 3.3 4.5 3.3 1.8 0 2.2-1.6 1.4-6.2S20 6 17 6zM5.5 11h4m-2-2v4M16 12h.01M18 10h.01" /></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M19 10c0 4-7 12-7 12S5 14 5 10a7 7 0 1 1 14 0z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+<symbol id="cup" viewBox="0 0 24 24"><path d="M7 4h10v5q0 7-5 7T7 9zM7 6H3q0 6 4.5 6M17 6h4q0 6-4.5 6M12 16v4M8 21h8"/></symbol>
+<symbol id="map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></symbol>
+<symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.4"/><path d="M2 20v-1a7 5 0 0114 0v1m0-15q5 3 0 6m2 3q4 1 4 6"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+<symbol id="reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 118 9m-8-9V5m0 6h6"/></symbol>
+<symbol id="camera" viewBox="0 0 24 24"><path d="M3 7h5l2-3h4l2 3h5v13H3z"/><circle cx="12" cy="13" r="4"/></symbol>
+<symbol id="horn" viewBox="0 0 24 24"><path d="M3 10h5l8-5v14l-8-5H3zM7 14l1 5H5l-1-5M20 9q3 3 0 6"/></symbol>
+<symbol id="bend" viewBox="0 0 24 24"><path d="M6 21v-9q0-4 4-4h10m-5-5 5 5-5 5"/></symbol>
+<symbol id="go" viewBox="0 0 24 24"><path d="M12 21V3M5 10l7-7 7 7"/></symbol>
+<symbol id="uturn" viewBox="0 0 24 24"><path d="M19 21V9A6.5 6.5 0 006 9v8m5-5-5 5-5-5"/></symbol>
+</defs></svg>
+<canvas id="road" hidden aria-label="3D Johannesburg driving game"></canvas>
+<canvas id="cockpit" hidden aria-hidden="true"></canvas>
+<div id="menu">
+  <div class="art"></div>
+  <div class="where"><svg class="flag" viewBox="0 0 90 60" aria-label="South Africa" stroke="none">
+  <path fill="#ec4336" d="M0 0h90v30H0z"/><path fill="#144587" d="M0 30h90v30H0z"/>
+  <path fill="#fff" d="M0 0h27l23 15h40v30H50L27 60H0z"/>
+  <path fill="#078358" d="M0 0h16l32 21h42v18H48L16 60H0z"/>
+  <path fill="#ffbf24" d="M0 5l37 25L0 55z"/><path fill="#10151a" d="M0 12l27 18L0 48z"/></svg>Johannesburg CBD</div>
+  <main>
+    <h1 aria-label="Jozi Taxi Rush"><span class="jozi">JOZI</span><span class="rush">TAXI RUSH</span></h1>
+    <div class="launch"><button id="start" class="primary"><span><svg><use href="#play"/></svg>Start shift</span></button>
+    <button id="roam" class="secondary"><span><svg><use href="#pin"/></svg>Free roam</span></button></div>
+    <button id="garage" title="Choose your taxi (G)" aria-label="Change taxi"><svg><use href="#van"/></svg><b id="currentTaxi">Toyota Quantum</b><span>Change taxi</span></button>
+    <div class="lineup">
+      <button id="shiftTime"><svg><use href="#clock"/></svg><span id="period"></span></button>
+      <button id="career">Driver profile</button><button id="help">How to play</button>
+    </div>
+  </main>
+  <div class="bottom"><button id="routePreview" aria-label="View route map"><svg><use href="#pin"/></svg>Bree Taxi Rank<b></b>MTN Taxi Rank</button>
+  <button id="table" class="record"><svg><use href="#cup"/></svg>Driver scoreboard <strong>Best Mageza</strong><i hidden id="best"></i></button></div>
+</div>
+<div id="load" hidden role="status" aria-live="polite">
+ <div class="loadingPanel">
+  <div class="eyebrow">Johannesburg · South Africa</div>
+  <div class="loadTitle">JOZI <span>TAXI RUSH</span></div>
+  <progress id="loadMeter" aria-label="Loading progress" max="1" value="0"></progress>
+  <div class="loadState"><span id="loadLabel">Loading streets and vehicles</span><span id="loadNumber">0%</span></div>
+ </div>
+</div>
+<div id="hud" hidden>
+ <div class="vignette"></div>
+ <div id="task"><div id="turn"><svg><use href="#go"/></svg><b id="turnDist"></b></div><div class="destination"><div class="eyebrow" id="stage"></div><div id="stopName"></div><div id="length"></div></div></div>
+ <div id="info"><span id="timer"><svg><use href="#clock"/></svg><b id="time">0:40</b></span><span><svg><use href="#people"/></svg><b id="pax">0</b></span><span id="cash">R0</span></div>
+ <button type="button" hidden id="rest">Take a break</button>
+ <div id="condition"><button id="status" aria-label="Driver, repairs and taxi condition"></button><button id="foot" title="Exit or enter taxi (E)">Exit taxi</button><div class="adjust"><button aria-label="Volume down" id="minus">−</button><button aria-label="Volume up" id="plus">+</button></div></div>
+ <div id="dialogue" role="status" hidden><strong id="speaker"></strong><span id="line"></span></div>
+ <div id="challenge" hidden></div>
+ <div id="marker"><span id="markerLabel"></span><i></i></div>
+ <div id="toast" hidden></div>
+ <div id="prompt" hidden><div id="msg"></div><button type="button" id="pickup" hidden>Pick up</button><div class="progress"><i></i></div></div>
+ <button id="mini" aria-label="Open route map"><canvas width="420" height="420" id="gps"></canvas><b id="roadName"></b></button>
+ <div id="instruments"><div class="dial"><svg viewBox="0 0 180 162"><path class="scale" d="M30 144A78 78 0 1 1 150 144" pathLength="100"/><path id="arc" d="M30 144A78 78 0 1 1 150 144" pathLength="100"/></svg><div id="speed">0</div><div class="unit">KM/H</div><i id="gear">N</i></div></div>
+ <div class="keytips"><span><kbd>W A S D</kbd> Drive</span><span><kbd>Space</kbd> Brake</span><span><kbd>H</kbd> Horn</span><span><kbd>C</kbd> Camera</span><span><kbd>B</kbd> Music</span><span><kbd>X</kbd> Pick up</span><span><kbd>E</kbd> Exit taxi</span></div>
+ <div class="touch" id="steering"><button data-drive="left" aria-label="Left"><svg style="transform:rotate(-90deg)"><use href="#go"/></svg></button><button data-drive="right" aria-label="Right"><svg style="transform:rotate(90deg)"><use href="#go"/></svg></button></div>
+ <div class="touch" id="pedals"><button data-drive="horn" aria-label="Horn"><svg><use href="#horn"/></svg></button><button data-drive="brake" id="run" hidden>Run</button><button data-drive="down">Brake</button><button data-drive="up">Gas</button></div>
+</div>
+<div id="photo" hidden>
+ <div id="photoInfo"><div class="eyebrow">Photo mode</div><span id="photoModel"></span></div>
+ <div id="photoTools">
+  <button class="circle" id="zoomOut" aria-label="Zoom out">−</button>
+  <button class="circle" id="zoomIn" aria-label="Zoom in">+</button>
+  <button class="circle" id="photoExit" aria-label="Resume driving"><svg><use href="#close"/></svg></button>
+ </div>
+ <div id="photoSave"><span id="photoHint">Drag to rotate</span><button class="primary" id="saveShot"><span>Save photo</span></button></div>
+</div>
+<div id="tools">
+  <button class="circle driving" id="view" aria-label="Switch camera" title="Switch camera (C)" hidden><svg><use href="#camera"/></svg></button>
+  <button class="circle" id="radio" aria-label="Taxi sound system" title="Sound system (B)"><svg><use href="#note"/></svg></button>
+  <button class="circle" id="sound" title="Sound (M)" aria-label="Mute sound"><svg><use href="#audio"/></svg></button>
+  <button class="circle" id="fullscreen" title="Full screen (F)" aria-label="Full screen"><svg><use href="#full"/></svg></button>
+  <button class="circle driving" id="pauseBtn" aria-label="Pause" title="Pause (Esc)" hidden><svg><use href="#pause"/></svg></button>
+</div>
+<dialog id="dialog" aria-labelledby="panelTitle">
+ <button class="circle" aria-label="Close" id="close"><svg><use href="#close"/></svg></button>
+ <div class="eyebrow" id="panelKicker">Jozi Taxi Rush</div><h2 id="panelTitle"></h2>
+ <div id="panelContent"></div>
+ <div class="actions" id="actions"></div>
+</dialog>
+<script type="module" src="game.js"></script>
+</body></html>

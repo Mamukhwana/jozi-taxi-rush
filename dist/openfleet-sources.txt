@@ -1,0 +1,32 @@
+Jozi Taxi Rush • 3D traffic assets
+
+The following original GLB models are provided by Mint under Creative
+Commons CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
+
+Hot hatch
+https://mint.gg/free-3d-models/red-hot-hatchback
+
+Compact hatchback
+https://mint.gg/free-3d-models/blue-hatchback-car
+
+Sedan
+https://mint.gg/free-3d-models/blue-sedan-car
+
+Compact SUV
+https://mint.gg/free-3d-models/compact-suv
+
+Double-cab bakkie with canopy
+https://mint.gg/free-3d-models/pickup-with-canopy-shell
+
+Older hatchback
+https://mint.gg/free-3d-models/1980s-hot-hatch
+
+The source geometry was reoriented, scaled to metric traffic dimensions,
+welded and simplified to three levels of detail. The source materials were
+reprojected into new atlases, with custom wheels, body trim, colour masks,
+Gauteng registration plates, light clusters and grille details. Parts of
+the game's own fleet artwork are incorporated into those atlases.
+Reflective paint, glass and working brake lamps are rendered at runtime.
+
+These generic vehicles are visual approximations. No manufacturer affiliation
+or endorsement is implied. The CC0 dedication applies to Mint's original models.

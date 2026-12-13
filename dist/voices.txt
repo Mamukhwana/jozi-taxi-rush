@@ -1,0 +1,35 @@
+JOZI TAXI RUSH
+Passengers, marshal, drivers, rank calls, traffic and tow dispatch
+
+The dialogue and route cues were written for this game. Voices were
+synthesised offline in English using Piper, then edited for timing, filtered,
+balanced and mixed with short reflections and radio filtering. Original
+two-note chimes introduce the traffic report and roadside dispatch.
+The resulting voices.mp3 and street-voices.mp3 are offered under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Neither the speakers nor the model and dataset authors endorse this game.
+The voices were generated with UK and US English speech models.
+
+Piper voice model cards
+https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/northern_english_male/medium
+https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/southern_english_female/low
+https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium
+https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/libritts_r/medium
+
+Northern English Male (marshal) and Southern English Female (middle row)
+Crowdsourced high-quality UK and Ireland English Dialect speech data set.
+Copyright 2018, 2019 Google, Inc.
+https://www.openslr.org/83/
+https://creativecommons.org/licenses/by-sa/4.0/
+
+LJ Speech (back row)
+The LJ Speech Dataset by Keith Ito and Linda Johnson. Public domain.
+https://keithito.com/LJ-Speech-Dataset/
+
+LibriTTS-R (aisle, window and front seats, drivers and dispatch)
+Yuma Koizumi, Heiga Zen, Shigeki Karita, Yifan Ding, Kohei Yatabe,
+Nobuyuki Morioka, Michiel Bacchiani, Yu Zhang, Wei Han and Ankur Bapna.
+LibriTTS-R, a restored multi-speaker text-to-speech corpus, 2023.
+https://www.openslr.org/141/
+https://creativecommons.org/licenses/by/4.0/

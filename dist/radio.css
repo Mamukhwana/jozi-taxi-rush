@@ -1,0 +1,37 @@
+dialog.stereo{padding:clamp(18px,3.2vh,32px)}
+.stereo .player{padding:10px 12px}
+.stereo .meter{height:46px}
+.stereo .broadcastHead{display:flex;justify-content:space-between;align-items:center;margin:15px 0 7px;font:normal 15px Cond;letter-spacing:.055em;text-transform:uppercase}
+.stereo .broadcastHead span:first-child{color:var(--gold)}
+.stereo .stations{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.stereo .stations button,.stereo #localMix,.stereo .dial button{background:#ffffff0a;border:1px solid #ffffff2a;border-radius:9px;color:white;font:normal 19px/1 Cond;letter-spacing:.015em;padding:9px 1px}
+.stereo .stations span{display:block;font:normal 12px Barlow;margin-top:3px;color:#bbc8d5}
+.stereo .stations .lastTuned span{color:var(--gold)}
+.stereo #localMix{width:100%;margin:6px 0 9px;min-height:40px;font-size:17px}
+.stereo .stations button:hover,.stereo #localMix:hover,.stereo .dial button:hover{background:#ffffff17}
+.stereo .stations button[aria-pressed=true],.stereo #localMix[aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#ffca1618}
+.stereo .dial{display:flex;align-items:center;gap:8px;min-height:42px}
+.stereo .dial label{width:58px;margin:0}
+.stereo .dial input{flex:1;min-width:0;width:auto;margin:0}
+.stereo .dial button{font-size:25px;width:38px;height:38px;padding:0;flex:none}
+.stereo .dial button:disabled{opacity:.4}
+.stereo .dial output{font:normal 18px Cond}
+.stereo .actions{margin-top:12px}
+.stereo #panelContent #audioStatus{margin:5px 0 0}
+@media(max-width:400px){.stereo .dial{gap:4px}.stereo .stations button{font-size:16px}.stereo .dial label{width:48px}.stereo .dial output{min-width:36px;font-size:16px}}
+@media(max-height:690px){.stereo h2{margin:6px 0 10px}.stereo .broadcastHead{margin-top:9px}.stereo .stations button{padding:6px 0}}
+@media(orientation:landscape) and (max-height:510px){
+ dialog.stereo{width:94vw;padding:12px 20px}
+ .stereo h2{display:none}
+ .stereo #panelContent{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;margin-top:12px}
+ .stereo .broadcastHead,.stereo .stations,.stereo #localMix{grid-column:2;margin:0}
+ .stereo .player,.stereo .tuning,.stereo #audioStatus{grid-column:1}
+ .stereo .player{grid-row:1/3;gap:6px}
+ .stereo .tuning{grid-row:3/5}
+ .stereo .meter{display:none}
+ .stereo .stations{grid-row:2/4}
+ .stereo .track b{font-size:20px}
+ .stereo .dial{gap:4px}
+ .stereo .actions{margin-top:6px}
+ .stereo .actions button{min-height:36px}
+}
