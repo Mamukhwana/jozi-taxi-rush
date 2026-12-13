@@ -137,9 +137,9 @@ async function league(req,db){
     const row=await db.prepare('SELECT admin,won,draw_at FROM drivers WHERE driver=?').bind(driver).first()
     if(!row)return fail()
     const {trips}=await db.prepare('SELECT count(*) trips FROM scores WHERE driver=?').bind(driver).first()
+    if(row.admin===1)return reply({licensed:true,trips})
     if(trips<50||row.won||row.draw_at>=trips)return fail()
-    // A 0.5% draw for employed drivers. The authorised admin has a 50% draw.
-    const chance=row.admin?.5:.005
+    const chance=.005
     const won=Number(crypto.getRandomValues(new Uint32Array(1))[0]/4294967296<chance)
     const changed=await db.prepare('UPDATE drivers SET draw_at=?,won=? WHERE driver=? AND draw_at<? AND won=0').bind(trips,won,driver,trips).run()
     return changed.meta.changes?reply({trips,won,chance}):fail()

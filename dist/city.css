@@ -18,7 +18,7 @@ dialog.roam{width:min(94vw,600px)}#cityMap{display:block;width:100%;border-radiu
 #speaker{text-transform:uppercase;font:normal 1em Cond;letter-spacing:.06em;white-space:nowrap;color:var(--gold)}
 #panelContent .row.mine,#panelContent .row.mine b{color:var(--gold)}
 dialog:not(.garage) .actions button{touch-action:pan-y}
-dialog:is(.roam,.pause,.profile,.empire,.period,.checkin,.inspection,.service,.complete) .actions span{white-space:normal;text-align:center}
+dialog:is(.roam,.pause,.profile,.empire,.bossGarage,.period,.checkin,.inspection,.service,.complete) .actions span{white-space:normal;text-align:center}
 #scores{max-height:42vh;overflow:auto;touch-action:pan-y}
 .bossProgress{position:relative;padding:12px;background:#ffffff12;border-radius:6px;margin-bottom:8px;overflow:hidden}
 .bossProgress i{position:absolute;bottom:0;left:0;height:3px;background:var(--gold)}
@@ -100,3 +100,6 @@ dialog.leader{width:min(94vw,720px)}
 .languages button[aria-pressed=true]{background:var(--gold);color:#101318}
 dialog .voiceNote{font-size:14px;color:#c1c8cf}
 @media(max-width:550px){.languages{grid-template-columns:1fr 1fr}#dialogue{font-size:14px;line-height:1.2;padding:7px 12px}}
+
+dialog.dealership .actions span{white-space:pre-line;line-height:1.12;text-align:center}
+dialog.dealership .actions button{min-height:54px;padding-block:6px}

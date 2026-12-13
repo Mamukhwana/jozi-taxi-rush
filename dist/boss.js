@@ -1,3 +1,4 @@
+import {adminOwner,canPatrol} from './career.js'
 import {stops} from './roads.js'
 export const rivals=[
  {name:'Copper Loop',fleet:['siyaya','taxi']},
@@ -6,11 +7,12 @@ export const rivals=[
 ]
 export function convoy(driver,identity,style,wars){
  const d=driver.d
- if(!d.licensed||!d.fleet?.length||!['sedan','suv'].includes(style))return null
+ if(!canPatrol(d,identity)||!['sedan','suv'].includes(style))return null
+ d.fleet??=[]
  d.acquired??=[]
  const rivalsLeft=()=>rivals.find(r=>!d.acquired.includes(r.name))
  let position=0,started=null,opponent=null
- const trip={style,armoured:!!identity?.admin,wars,guards:2,stage:'drive',target:stops[0],fleet:d.fleet,
+ const trip={style,armoured:adminOwner(identity),wars,guards:2,stage:'drive',target:stops[0],fleet:d.fleet,
   tick(g,signal){
    if(g.walker||g.washing||g.towing||g.police?.checking)return
    if(started===null){

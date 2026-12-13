@@ -63,15 +63,25 @@ export async function league(action='board',info={}){
 
 export const prices={taxi:12500,siyaya:7800,commuter:11900,hiacegl:13600,quantumgl:18100,quantumvx:22800,impendulo:10400,inyathi:8400}
 export const licenceFee=2500,tripTarget=50,rental=90
-export function empire(driver){
+// The role comes from the worker's current identity response only. Do not
+// persist an admin licence in the local save or manufacture completed trips.
+export const adminOwner=identity=>identity?.admin===1
+export const canPatrol=(d,identity)=>adminOwner(identity)||!!(d.licensed&&d.fleet?.length)
+export function empire(driver,getIdentity=()=>null){
   const {d,save,balance,service}=driver
   d.fleet??=[]
   const trips=()=>Object.values(d.days).reduce((a,b)=>a+b.trips,0)
   const funds=()=>d.wallet-balance()-service()
+  function status(){
+    const identity=getIdentity(),admin=adminOwner(identity),count=trips()
+    return {count,admin,eligible:admin||count>=tripTarget,licensed:admin||!!d.licensed,
+      patrol:canPatrol(d,identity),serviceDue:!!d.due||d.damage>=50}
+  }
   function purchase(kind){
     const licence=kind==='licence'
-    if(trips()<tripTarget||d.due||d.damage>=50)return false
-    if(licence?d.licensed:!d.licensed||!Object.hasOwn(prices,kind))return false
+    const {eligible,licensed,serviceDue}=status()
+    if(!eligible||serviceDue)return false
+    if(licence?licensed:!licensed||!Object.hasOwn(prices,kind))return false
     const cost=licence?licenceFee:prices[kind]
     if(funds()<cost)return false
     d.wallet-=cost
@@ -90,5 +100,5 @@ export function empire(driver){
     driver.today().gross+=income
     save()
   }
-  return {trips,funds,purchase,settle}
+  return {trips,funds,status,purchase,settle}
 }

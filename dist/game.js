@@ -36,7 +36,8 @@ const touch=()=>matchMedia('(pointer:coarse),(max-width:680px),(max-height:520px
 const read=(key)=>{try{return localStorage.getItem('jozi-'+key)}catch{return null}}
 const store=(key,value)=>{try{localStorage.setItem('jozi-'+key,value)}catch{}}
 const money=n=>(n<0?'−':'')+'R'+Math.abs(Math.round(n)).toLocaleString('en-ZA')
-const driver=makeDriver(read,store),data=driver.d,boss=empire(driver)
+let identity=null,profileVersion=0,verifying=false
+const driver=makeDriver(read,store),data=driver.d,boss=empire(driver,()=>identity)
 const playStats=activity(data)
 const voices=new Voices(audio,stereo,caption)
 voices.language=read('voiceLanguage')||'mix'
@@ -187,6 +188,7 @@ function openPanel(id,title,html,actions,kicker='Jozi Taxi Rush'){
   actions.forEach(([title,fn],i)=>{
     let b=document.createElement('button'),span=document.createElement('span')
     b.className=i?'secondary':'primary'
+    if(fn===ownership)span.id='bossLink'
     span.textContent=title;b.append(span);b.onclick=fn;buttons.append(b)
   })
   show('close',id!=='complete'&&id!=='inspection')
@@ -303,7 +305,6 @@ function cycleGraphics(e){
 const ownerNames=['Kasi Connect','Highveld Transport','City Line Taxis','Mvelo Shuttle']
 const employer=ownerNames[Number(driver.id.slice(-2))%ownerNames.length]
 const privateText=v=>String(v||'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
-let identity=null,profileVersion=0
 function storeIdentity(row){
   identity=row
   if(row.nickname&&row.business&&!data.needsSync){
@@ -314,27 +315,41 @@ function storeIdentity(row){
 }
 async function verifyProfile(){
   const version=++profileVersion
+  verifying=true
   try{
     const visitor=data.needsSync&&data.profile
     const row=await league(visitor?'register':'identity',{key:data.key,...(visitor||{})})
     if(version!==profileVersion)return
     data.needsSync=false;storeIdentity(row)
-    if(panel==='profile'&&$('driverCode'))set('driverCode',driverCode())
-    if(panel==='profile'&&$('benefits')){
-      set('benefits',benefits())
+    if(panel==='profile'){
+      set('driverCode',driverCode())
       show('showAnalytics',!!identity?.admin)
     }
-  }catch{}
+  }catch{}finally{
+    if(version===profileVersion){
+      verifying=false
+      // Players can open the ownership screen while the role is in flight.
+      if(panel==='empire')ownership()
+      if(panel==='profile'){
+        set('benefits',benefits())
+        const link=$('bossLink')
+        if(link)link.textContent=bossTitle()
+      }
+      if((panel==='bossGarage'&&!boss.status().patrol)||(['buy','dealership'].includes(panel)&&!boss.status().licensed))ownership()
+    }
+  }
 }
+function bossTitle(){return boss.status().admin?'Taxi Boss':'Road to Taxi Boss'}
 function driverCode(){return identity?.ref?'Driver ID  ·  '+identity.ref:'Saved on this browser'}
 function benefits(){
-  return identity?.admin?'Admin  ·  100× positive shift profit  ·  50% licence draw':'Standard driver  ·  0.5% licence draw'
+  if(!identity)return verifying?'Checking driver profile…':'Playing offline · Reopen your profile to retry verification.'
+  return boss.status().admin?'Admin  ·  Taxi Boss  ·  100× positive shift profit':'Standard driver  ·  0.5% licence draw'
 }
 function register(after=career){
   const old=data.profile
   openPanel('register',old?'Edit profile':'Driver registration',
     '<div class="signup"><label>Driver nickname<input id="nickname" autocomplete="off" placeholder="Choose a nickname" maxlength="26"></label><label>Taxi business name<input id="business" autocomplete="off" placeholder="Name your future fleet" maxlength="32"></label></div>'+
-    '<p id="registerNote" role="status">You start as a driver for <b>'+employer+'</b>. Your business opens when you buy a taxi. Both names sync to the game server for this browser’s profile. Weekly standings show your driver number.</p>'+activityControl(data),
+    '<p id="registerNote" role="status">'+(boss.status().admin?'Your Taxi Boss licence is active. ':'You start as a driver for <b>'+employer+'</b>. Your business opens when you buy a taxi. ')+'Both names sync to the game server for this browser’s profile. Weekly standings show your driver number.</p>'+activityControl(data),
     [[old?'Save profile':'Register driver',async()=>{
       const nickname=$('nickname').value.trim(),business=$('business').value.trim()
       if([nickname,business].some(x=>x.length<2||/[&<>"\x00-\x1f]/.test(x))){
@@ -522,7 +537,7 @@ function career(){
   if(mode==='loading')return
   const calendar=season(boss.trips(),data.cleared)
   const d=driver.today(),trips=boss.trips(),active=mode==='driving'||mode==='paused'
-  const actions=[[data.profile?'Edit profile':'Register driver',()=>register()],['Road to Taxi Boss',ownership],['Scoreboard',board],['JMPD tickets',tickets]]
+  const actions=[[data.profile?'Edit profile':'Register driver',()=>register()],[bossTitle(),ownership],['Scoreboard',board],['JMPD tickets',tickets]]
   if(!active||(!game.hold&&!game.walker&&!game.washing&&!game.towing)){
     actions.push(['Taxi wash',()=>{if(active&&inWash(game))carWash();else routeTo(wash)}])
     actions.push(['Toyota Service',()=>{if(active&&inWorkshop(game))bay();else routeTo(workshop)}])
@@ -545,10 +560,12 @@ function career(){
   verifyProfile()
 }
 function bossGarage(){
+  if(!boss.status().patrol)return ownership()
   const actions=[]
   const launch=(style,wars)=>{
     const b=convoy(driver,identity,style,wars)
     if(b)start(false,b.target,false,null,null,b)
+    else ownership()
   }
   for(const [style,name] of [['sedan','Executive saloon'],['suv','Presidential SUV']]){
     actions.push([name,()=>launch(style,false)])
@@ -560,31 +577,53 @@ function bossGarage(){
     '<p>Boss wars is optional. Fictional gunfire and off-screen deaths occur during disputes. Security responds automatically. Survive to inherit the rival fleet. An evacuation ends the patrol.</p>',actions,privateText(data.profile?.business)||'Fleet operations')
 }
 function ownership(){
-  const count=boss.trips(),can=count>=tripTarget
-  let info='<div class="bossProgress"><b>'+count+' / 50 trips</b><i style="width:'+Math.min(100,count*2)+'%"></i></div>'+
-    rows([['Owner’s licence',data.licensed?'Licensed':money(licenceFee)],['Savings after bills',money(boss.funds())],['Fleet size',data.fleet.length]])
-  const actions=[]
-  if(data.licensed&&data.fleet.length){
-    if(mode==='paused'&&!game.free)info+='<p>Finish your shift or return to the main menu to launch a fleet patrol.</p>'
-    else actions.push(['Taxi Boss · Fleet patrol',bossGarage])
+  const {count,admin,eligible,licensed,patrol,serviceDue}=boss.status()
+  if(!identity&&verifying){
+    openPanel('empire','Taxi Boss','<p role="status">Checking your driver profile…</p>',[['Driver profile',career]],driver.id)
+    return
   }
-  if(!can)info+='<p>Finish '+(50-count)+' more six-stop trips to unlock your licence. Save your earnings to buy a minibus.</p>'
-  else if(data.due||data.damage>=50)info+='<p>Visit Toyota Service before buying a licence or a taxi.</p>'
-  else if(!data.licensed){
-    info+='<p>Licence draw · '+(identity?.admin?'50%':'0.5%')+' chance of a free licence per verified trip from trip 50. '+(identity?.trips||0)+' verified.</p>'
-    if(identity?.trips>=50&&identity.draw_at<identity.trips)actions.push(['Enter draw',licenceDraw])
+  let info=admin?'':'<div class="bossProgress"><b>'+count+' / '+tripTarget+' trips</b><i style="width:'+Math.min(100,count*100/tripTarget)+'%"></i></div>'
+  info+=rows([['Owner’s licence',admin?'Active · Admin':licensed?'Licensed':money(licenceFee)],['Savings after bills',money(boss.funds())],['Fleet size',data.fleet.length]])
+  const actions=[]
+  if(patrol){
+    if(mode==='paused'&&!game.free)info+='<p>Finish your shift or return to the main menu to launch a fleet patrol.</p>'
+    else actions.push([admin?'Fleet patrol':'Taxi Boss · Fleet patrol',bossGarage])
+  }
+  if(!eligible)info+='<p>Finish '+(tripTarget-count)+' more six-stop trips to unlock your licence. Save your earnings to buy a minibus.</p>'
+  else if(serviceDue)info+='<p>Visit Toyota Service before buying a licence or a taxi.</p>'
+  else if(!licensed){
+    info+='<p>Licence draw · 0.5% chance of a free licence per verified trip from trip '+tripTarget+'. '+(identity?.trips||0)+' verified.</p>'
+    if(identity?.trips>=tripTarget&&identity.draw_at<identity.trips)actions.push(['Enter draw',licenceDraw])
     info+='<p>Once licensed, buy a taxi to stop paying rent on that model.</p>'
     if(boss.funds()>=licenceFee)actions.push(['Buy licence',()=>{boss.purchase('licence');ownership()}])
     else info+='<p>Save another '+money(licenceFee-boss.funds())+' for the licence.</p>'
+  }else if(admin){
+    info+='<p>Start a patrol with your security team or buy '+(data.fleet.length?'another':'your first')+' taxi. Each hired taxi earns R55 per completed shift.</p>'
+    actions.push(['Buy a taxi',dealership])
   }else{
     info+='<p>Drive a taxi you own to save R90 per trip. Each other taxi earns R55 when you finish a shift. Select a model for a purchase quote.</p>'
-    for(const [k,name] of Object.entries(taxiNames))actions.push([name.replace('Toyota ','')+' · '+data.fleet.filter(id=>id===k).length,()=>{
-      const ok=boss.funds()>=prices[k]
-      openPanel('buy',name,rows([['Purchase price',money(prices[k])],['Savings after bills',money(boss.funds())]])+(ok?'':'<p>Save another '+money(prices[k]-boss.funds())+' to buy this taxi.</p>'),[...(ok?[['Buy taxi',()=>{boss.purchase(k);ownership()}]]:[]),['Back',ownership]],'Taxi Boss   /   Dealership')
-    }])
+    actions.push(...taxiOffers())
   }
+  if(!identity)info+='<p>Offline · Reopen your driver profile to verify admin access.</p>'
   actions.push(['Driver profile',career])
-  openPanel('empire','Road to Taxi Boss',info,actions,driver.id+'   /   '+(data.fleet.length?'Taxi owner':'Driver'))
+  openPanel('empire',bossTitle(),info,actions,driver.id+'   /   '+(admin?'Admin':data.fleet.length?'Taxi owner':'Driver'))
+}
+function dealership(){
+  const {eligible,licensed,serviceDue}=boss.status()
+  if(!eligible||!licensed||serviceDue)return ownership()
+  openPanel('dealership','Buy a taxi',rows([['Savings after bills',money(boss.funds())],['Fleet size',data.fleet.length]])+
+    '<p>Select a model to review the purchase.</p>',[...taxiOffers(),['Back',ownership]],'Taxi Boss   /   Dealership')
+}
+function taxiOffers(){
+  const {admin}=boss.status()
+  return Object.entries(taxiNames).map(([k,name])=>[name.replace('Toyota ','')+(admin?'\n'+money(prices[k]):' · '+data.fleet.filter(id=>id===k).length),()=>{
+    const ok=boss.funds()>=prices[k]
+    const quote=rows([['Purchase price',money(prices[k])],['Savings after bills',money(boss.funds())]])+
+      (ok?'':'<p>Save another '+money(prices[k]-boss.funds())+' to buy this taxi.</p>')
+    const options=[['Back',admin?dealership:ownership]]
+    if(ok)options.unshift(['Buy taxi',()=>{boss.purchase(k);ownership()}])
+    openPanel('buy',name,quote,options,'Taxi Boss   /   Dealership')
+  }])
 }
 function board(){
   if(mode==='loading')return

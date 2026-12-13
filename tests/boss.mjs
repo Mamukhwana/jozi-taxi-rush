@@ -26,7 +26,7 @@ setReflections(new T.Texture(),new T.CubeTexture())
 import {convoy} from '../dist/boss.js'
 import {bossView} from '../dist/boss-view.js'
 const d={fleet:['taxi']},driver={d,save(){}}
-assert.equal(convoy(driver,{admin:1},'sedan',true),null)
+assert.equal(convoy(driver,{admin:0},'sedan',true),null)
 d.licensed=true
 const b=convoy(driver,{admin:1},'sedan',true)
 const world={scene:new T.Scene(),hero:new T.Group(),shadow(){}},show=bossView(world)
