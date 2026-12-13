@@ -1,3 +1,5 @@
+import {rankFrame} from './precision.js'
+import {compact} from './device.js'
 import {isWashBlock,washBay} from './wash.js'
 import {isWorkshopBlock,dealership} from './workshop.js'
 import {rankKind} from './variants.js'
@@ -189,6 +191,7 @@ function rank(b,city,life,cpu){
       q.box(x+a*.22,4.84,front-5.95,.22,.048,11.65,0x303536)
     }
     if(x+8.8>=right)continue
+    if(x+8.85<=right-.7)rankFrame(q,x,z,compact||cpu)
     q.box(x+4.44,5.39,front+.165,.053,.95,.055,0x333433)
     q.box(x+4.44,4.89,z,1.83,.09,.28,0xfff0d4)
     if(k%4!==0){

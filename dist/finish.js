@@ -1,3 +1,4 @@
+import {coatTable} from './precision.js'
 import {night} from './time.js'
 // Environment clear coat and contact occlusion shared between the garage,
 // the drive camera, parked vehicles and photo mode. Surface maps are RGB^1/4
@@ -47,12 +48,14 @@ export function finishVehicle(model){
       mat.onBeforeCompile=(s,r)=>{
         prev(s,r)
         if(!radiance.value)return
+        const coat=coatTable()
+        if(coat)s.uniforms.coatLUT={value:coat}
         s.uniforms.carNight=night;s.uniforms.autoHDR=radiance;s.uniforms.showroom=studio;s.uniforms.forecourt=facade
         s.vertexShader='varying vec3 carWorld;\n'+s.vertexShader.replace('#include <project_vertex>',`
           #include <project_vertex>
           carWorld=(modelMatrix*vec4(transformed,1.)).xyz;
         `)
-        s.fragmentShader='varying vec3 carWorld;uniform float carNight;uniform sampler2D autoHDR;uniform float showroom;uniform sampler2D forecourt;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+        s.fragmentShader=(coat?'uniform sampler2D coatLUT;':'')+'varying vec3 carWorld;uniform float carNight;uniform sampler2D autoHDR;uniform float showroom;uniform sampler2D forecourt;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
           vec3 carEye=normalize(vViewPosition);
           vec3 carN=inverseTransformDirection(normal,viewMatrix);
           float heightOnRoad=clamp(carWorld.y,0.,2.4);
@@ -70,6 +73,11 @@ export function finishVehicle(model){
           float tone=dot(diffuseColor.rgb,vec3(.23,.64,.13));
           float darkPane=(1.-smoothstep(.029,.132,tone))*smoothstep(.88,1.21,heightOnRoad);
           float ks=${glass?'.079+.19*fres':trim?'.178+.21*fres':'.034+.154*fres+darkPane*.039'};
+          ${coat?`
+          vec2 split=texture2D(coatLUT,vec2(1.-viewEdge,${glass?'0.5':trim?'0.833333':'0.166667'})).rg;
+          float energy=dot(split,vec2(${glass?'.058':trim?'.39':'.045'},1.));
+          ks=mix(ks,min(energy,${glass?'.52':trim?'.69':'.36'}),.64);
+          `:''}
           float footAO=smoothstep(.025,.82,heightOnRoad);
           float skyFactor=smoothstep(-.155,.37,carRay.y);
           vec3 openLight=mix(vec3(.78,.81,.855),vec3(1.),footAO);
@@ -95,7 +103,7 @@ export function finishVehicle(model){
             ${sesGlass?`
             float paneL=dot(streetImage,vec3(.22,.68,.1));
             streetImage=mix(streetImage,vec3(paneL),.80)*vec3(.74,.88,1.02);
-            float clarity=(.115+.11*screen+.20*smoothstep(1.51,1.84,heightOnRoad)+.17*fres);
+            float clarity=.12+.12*screen+.24*smoothstep(1.45,1.84,heightOnRoad)+.16*fres;
             outgoingLight*=vec3(.30,.37,.43);
             `:`
             float clarity=${glass?'.42+.18*fres':trim?'.11':'.056+.093*(1.-smoothstep(.04,.44,tone))'};
@@ -105,7 +113,7 @@ export function finishVehicle(model){
           #include <opaque_fragment>
         `)
       }
-      mat.customProgramCacheKey=()=>prevKey()+'-coat4-'+layer+Number(!!radiance.value)
+      mat.customProgramCacheKey=()=>prevKey()+'-coat5-'+layer+Number(!!radiance.value)
       mat.needsUpdate=true
     }
   })

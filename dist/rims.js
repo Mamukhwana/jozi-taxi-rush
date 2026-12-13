@@ -1,3 +1,4 @@
+import {castLace} from './precision.js'
 // A single draw per casting. The front artwork is the approved four-wheel
 // studio plate. UVs follow each turned lip, solid spoke and sidewall so the
 // stamped details rotate with the hub and are foreshortened at steering lock.
@@ -224,9 +225,10 @@ export function tooling(style,radius,sesChrome=false){
     // Eighteen pairs cross at the hub and twice more as they flare
     // outwards. Silver faces and dark bevels reflect independently,
     // leaving real openings onto the rotor when viewed at an angle.
+    const swept=castLace(compact,face)
     for(let i=0;i<18;i++){
       const t=(20*i-5)*deg
-      for(const s of [-1,1]){
+      if(!swept)for(const s of [-1,1]){
         spoke(t,[
           [75,53,s*3,4.6],
           ...(compact?[]:[[72,68,s*14,5.1]]),

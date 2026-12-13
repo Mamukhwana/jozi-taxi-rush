@@ -1,3 +1,4 @@
+import {foldedEdge} from './precision.js'
 import {compact} from './device.js'
 // City blocks use indexed meshes, sharing office, retail and landmark
 // texture sheets. No external downloads or live map tiles.
@@ -713,7 +714,8 @@ export function createArchitecture(seed=9,environment){
       }
       if(canopy) {
         color.box(left,height-.15,projection,span,.21,projection+.5,trim,true);
-        color.panel(left,height-.16,projection+.01,span,.055,0x393e3e);
+        if(!foldedEdge(color,left,span,height,projection,trim,compact))
+          color.panel(left,height-.16,projection+.01,span,.055,0x393e3e);
         if(rand()<.26) for(let k=1;k<n;k++)color.box(left+k*bw,0,projection-.19,.16,height,.16,pillars,false,true);
       } else color.box(left,height-.01,.14,span,.055,.63,0x5f6058,true);
       color.box(left,base-.05,.22,span,.16,.71,trim,true);
