@@ -1,3 +1,4 @@
+import {mountInspection} from './inspection.js'
 import {compact} from './device.js'
 import {steerPad} from './steering.js'
 import {breakChoice,requestBreak,beginBreak,updateBreak,offerBreak} from './breaks.js'
@@ -124,7 +125,7 @@ function warmup(){
 }
 setTimeout(()=>{warmup().catch(()=>{loading=null});stereo.preload();voices.preload()},160)
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(r))
-async function start(newtown=false,roam=null,fromLast=false,strike=null){
+async function start(newtown=false,roam=null,fromLast=false,strike=null,origin=null){
   if(mode==='loading')return
   if(!roam&&!data.profile)return register(()=>start(newtown===true))
   if(!roam&&data.due)return maintenance()
@@ -147,7 +148,7 @@ async function start(newtown=false,roam=null,fromLast=false,strike=null){
     world??=new worldClass(canvas,true,selected)
     saveTaxi(selected)
     world.profile=graphics;world.budget.reset();world.cameraYaw=null;world.resize();const prev=game
-    game=new Shift(undefined,newtown===true,period)
+    game=new Shift(undefined,newtown===true,period,origin)
     Object.assign(game,{dirt:data.dirt??.12,damage:data.damage,dents:data.dents.slice(),police:new Enforcement(),strike,rivals:new Rivals(),rivalCash:0,fees:0})
     game.p.siyaya=baseTaxi(selected)==='siyaya';game.p.kind=selected
     if(fromLast&&prev){
@@ -598,7 +599,7 @@ function pause(){
   openPanel('pause',game.free?'Free roam':'Shift paused','<p>'+game.target.name+'  ·  '+clockText(game.minutes)+'  ·  '+money(data.wallet)+' in wallet</p><p id="graphicsNote">'+graphicsNote()+'</p>',[
     ['Resume',play],...(breakChoice(game)?[[breakChoice(game),takeBreak]]:[]),['Driver profile',career],['Scoreboard',board],['Graphics · '+graphics,cycleGraphics],['Sound system',musicPanel],
     ...(!game.hold&&!game.walker?[[game.damage?'Repair or tow':'Toyota Service',()=>game.damage?breakdown():routeTo(workshop)],['Taxi wash',()=>routeTo(wash)],['Change taxi',garage],['Shift time',shiftTime],['Destinations',roamMenu],['Reset taxi',()=>{reset();play()}]]:[]),
-    ...(!game.walker?[['Photo mode',photoMode]]:[]),['Route map',routeMap],['How to play',help],[game.free?'Start shift':'Restart shift',()=>start()],['Main menu',goHome]
+    ...(!game.walker?[['Photo mode',photoMode]]:[]),...(game.free?[['Return to studio',()=>{goHome();sesStudio.open()}]]:[]),['Route map',routeMap],['How to play',help],[game.free?'Start shift':'Restart shift',()=>start()],['Main menu',goHome]
   ],game.roam?'Johannesburg':'Stop '+(game.index+1)+' of '+stops.length)
 }
 function finish(){
@@ -903,6 +904,7 @@ $('fullscreen').onclick=fullscreen;$('close').onclick=dismiss
 dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss()})
 function toggle(key,on){keys[key]=on;if(key==='horn')audio.horn(on)}
 addEventListener('keydown',e=>{
+  if(document.body.classList.contains('inspecting'))return
   if(dialog.open||mode==='loading'||e.ctrlKey||e.metaKey||e.altKey)return
   if(mode==='photo'){
     const p=world.photo
@@ -972,3 +974,15 @@ function layoutChanged(){
 }
 addEventListener('resize',layoutChanged)
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(layoutChanged).observe(document.body)
+
+// The inspection branch starts in the studio. A test drive is an ordinary
+// free-roam session at Bree using the same vehicle and chosen fitment.
+const sesStudio=mountInspection({
+  initial:kit('taxi'),menu:fitTitle,
+  drive:({rim,drop,night})=>{
+    data.fitments.taxi={rim,drop};driver.save();saveTaxi('taxi')
+    period=night?3:1;set('period',shifts[period].title)
+    start(false,stops[2],false,null,stops[5])
+  }
+})
+$('sesReturn').onclick=()=>sesStudio.open()

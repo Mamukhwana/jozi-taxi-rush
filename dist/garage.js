@@ -1,3 +1,7 @@
+import {emptySesCabin} from './ses-cabin.js'
+import {fitDoor} from './door.js'
+import {night} from './time.js'
+import {nightStreet,studioLights} from './ses-lighting.js'
 import {compact} from './device.js'
 import {createPatrolCar} from './jmpd.js'
 import {applyFitment} from './fitment.js'
@@ -76,15 +80,25 @@ export function makeStudio(surface){
   scene.add(street)
   const shadow=new T.ShadowMaterial({opacity:.34,depthWrite:false})
   const original=ground.material
-  let model,kind,precise=null
-  return {surface,gl,draw(type,angle,high=true,setup,pitch=0){
-    if(high!==precise){
-      precise=high
-      const width=high?(compact?(gl?1215:990):(gl?1920:1575)):(compact?615:945)
-      renderer.setSize(width,width*7/15,false)
-      camera.aspect=surface.width/surface.height
-      camera.updateProjectionMatrix()
+  const lights=studioLights(scene,gl)
+  let model,kind,slider,lastWidth=0,lastHeight=0
+  return {surface,gl,draw(type,angle,high=true,setup,pitch=0,view){
+    const inspect=type==='taxi'&&!!view
+    const dark=inspect&&!!view.night
+    const cabin=inspect&&!!view.cabin
+    const aspect=inspect&&view.aspect?Math.max(.63,Math.min(5,view.aspect)):15/7
+    const budget=high?(compact?(gl?1290:990):(gl?2100:1575)):(compact?615:945)
+    const width=inspect?Math.round(budget*Math.min(1.08,Math.sqrt(aspect*7/15))):Math.min(budget,high?(compact?1215:1920):budget)
+    const pixels=Math.round(width/aspect)
+    if(width!==lastWidth||pixels!==lastHeight){
+      lastWidth=width;lastHeight=pixels
+      renderer.setSize(width,pixels,false)
     }
+    camera.aspect=surface.width/surface.height
+    camera.fov=cabin?(view.cabin===2?72:66):20
+    if(cabin&&camera.aspect<1.2)camera.fov+=Math.min(15,(1.2-camera.aspect)*34)
+    camera.near=cabin?.035:.1
+    camera.updateProjectionMatrix()
     const [distance,height,color]=specification[type]
     if(kind!==type){
       if(model)scene.remove(model)
@@ -92,6 +106,7 @@ export function makeStudio(surface){
       if(!models.has(type)){
         const taxi=isTaxi(type)
         const obj=type==='jmpd'?createPatrolCar():vehicle(type,color,taxi,taxi?undefined:3)
+        if(inspect)emptySesCabin(obj)
         obj.userData.lod?.(0,false);obj.userData.drive?.(0,0,0)
         obj.userData.brake?.(false)
         obj.add(tyreContact(type==='jmpd'?'polo':type))
@@ -101,14 +116,19 @@ export function makeStudio(surface){
       model.traverse(o=>{if(o.isMesh&&(/glass|windshield|glaz/i.test(o.material?.name+' '+o.name)||o.material?.transparent))o.receiveShadow=false})
       scene.add(model)
     }
-    if(isTaxi(type))applyFitment(model,setup)
+    if(inspect&&view.door&&!slider)slider=fitDoor(model,'taxi')
+    if(isTaxi(type))applyFitment(model,setup,type==='taxi'?slider:undefined)
+    if(type==='taxi'&&slider)slider.set(inspect?view.door||0:0)
+    const plate=dark?nightStreet(backplate):backplate
     const heading=Math.abs(Math.cos(angle))
     const cab=isTaxi(type)
     // A lower, slightly wider lens matches the three-quarter design plates.
     // Pull back at high elevation so the entire roof remains in frame.
     const side=Math.abs(Math.sin(angle))
     const lift=Math.max(0,pitch)
-    const range=distance*(cab?.911+.025*heading:1-.024*heading)*(1+lift*(.96-.63*side))
+    const zoom=inspect?view.zoom||1:1
+    const fit=inspect?Math.max(.947,(.89*heading+1.855*side)/aspect)*(aspect<1.08?.94:.998):1
+    const range=fit/zoom*distance*(cab?.911+.025*heading:1-.024*heading)*(1+lift*(.96-.63*side))
     const focus=height+(cab?.085:0)-(model.userData.dropMetres||0)*.5
     const dx=Math.sin(angle),dz=Math.cos(angle)
     // In a short telephoto view the nearer end appears larger. Offset the
@@ -116,25 +136,40 @@ export function makeStudio(surface){
     const centre=cab?-.30*Math.sin(2*angle):0
     camera.position.set(range*dx+centre*dz,focus+range*((cab?.039:.117)+pitch),range*dz-centre*dx)
     camera.lookAt(centre*dz,focus,-centre*dx)
-    street.visible=!!backplate
+    const drop=model.userData.dropMetres||0
+    if(cabin){
+      if(view.cabin===2){
+        camera.position.set(.007,1.722-drop,-.889)
+        camera.lookAt(.073,1.46-drop,-2.18)
+      }else{
+        camera.position.set(-.235,1.718-drop,-1.457)
+        camera.lookAt(.194,1.332-drop,-2.13)
+      }
+      camera.rotateY(view.pan||0);camera.rotateX(view.tilt||0)
+    }
+    lights(dark,dz,drop,cabin)
+    street.visible=!!plate
     ground.visible=!!gl||!backplate
     ground.material=backplate?shadow:original
     if(backplate){
-      if(street.material.map!==backplate){street.material.map=backplate;street.material.needsUpdate=true}
+      if(street.material.map!==plate){street.material.map=plate;street.material.needsUpdate=true}
       const depth=23,span=2*depth*Math.tan(camera.fov*Math.PI/360)*1.002
       // Tilt the visible portion towards the tarmac when looking down.
-      const k=1+lift*1.75
-      street.scale.set(span*camera.aspect*k,span*k,1)
+      const k=cabin?1.46:1+lift*1.75
+      const scale=Math.max(1,camera.aspect*7/15)
+      street.scale.set(span*scale*(15/7)*k,span*scale*k,1)
       street.quaternion.copy(camera.quaternion)
-      street.position.set(0,span*(k-1)*.495,-depth).applyQuaternion(camera.quaternion).add(camera.position)
+      street.position.set(0,span*(k-1)*(cabin?-.13:.495),-depth).applyQuaternion(camera.quaternion).add(camera.position)
     }
-    const previous=reflections()
+    const previous=reflections(),wasNight=night.value
+    night.value=dark?1:0
     try{
-      const map=useStudio(true,backplate)
+      const map=useStudio(true,plate)
       if(gl)setReflections(null,null)
-      else renderer.setRadiance(map,true,backplate)
+      else renderer.setRadiance(map,true,plate)
       renderer.render(scene,camera)
     }finally{
+      night.value=wasNight
       useStudio(false)
       if(gl)setReflections(...previous)
     }

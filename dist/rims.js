@@ -1,6 +1,7 @@
-// A single draw per wheel. The front artwork is the approved four-wheel
+// A single draw per casting. The front artwork is the approved four-wheel
 // studio plate. UVs follow each turned lip, solid spoke and sidewall so the
 // stamped details rotate with the hub and are foreshortened at steering lock.
+import {prepareSesRubber,dressSesWheel} from './ses-wheel.js'
 import {compact} from './device.js'
 import * as T from './three.module.js'
 const hubU=625,hubV=615,hubRadius=115
@@ -56,6 +57,7 @@ export function preloadWheels(){
     map.colorSpace=T.SRGBColorSpace;map.anisotropy=compact?4:8
     wheelFinish.map=wheelFinish.specularMap=map
     wheelFinish.needsUpdate=true
+    prepareSesRubber()
   })()
 }
 
@@ -71,6 +73,7 @@ export function fitFactoryWheels(root,kind){
     wheel.geometry=tooling(style,wheel.position.y)
     wheel.material=wheelFinish
     wheel.scale.x=Math.sign(wheel.position.x)
+    if(kind==='taxi'&&root.userData.drive)dressSesWheel(wheel,wheelFinish,true)
   }
 }
 

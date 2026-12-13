@@ -239,7 +239,7 @@ function tickTraffic(game,dt){
   }
 }
 export class Shift{
-  constructor(seed=4732,newtown=false,period=1){
+  constructor(seed=4732,newtown=false,period=1,origin=null){
     this.newtown=!!newtown
     this.period=period
     this.minutes=shifts[period].start
@@ -247,6 +247,7 @@ export class Shift{
     this.p=freshTaxi()
     this.damage=0;this.dents=[];this.cost=0;this.roam=null;this.free=false;this.odometer=0;this.dirt=.12;this.walker=null;this.towing=0;this.washing=0
     if(newtown)Object.assign(this.p,{x:-280.6,z:344,yaw:0})
+    if(origin)Object.assign(this.p,{x:origin.x,z:origin.z,yaw:origin.yaw??Math.PI/2,grace:2})
     this.cars=fleet(seed,this.p,this.minutes)
     this.time=0;this.events=[];this.started=false
     this.index=0;this.left=newtown?220:stops[0].limit;this.board=0;this.delivered=0

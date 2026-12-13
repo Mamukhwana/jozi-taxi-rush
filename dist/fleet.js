@@ -1,3 +1,7 @@
+import {fitSesFront} from './ses-front.js'
+import {fitSesRear} from './ses-rear.js'
+import {fitSesCabin} from './ses-cabin.js'
+import {fitSesBody} from './ses-body.js'
 import {loadSides,dressSides} from './livery.js'
 import {loadClassics,dressClassic} from './classics.js'
 import {closeup} from './closeup.js'
@@ -49,6 +53,12 @@ export function vehicle(kind,color,hero=false,variant,setup){
   if(hero){closeup(model,requested);fitFactoryWheels(model,requested)}
   if(kind==='taxi')dressSides(model,requested,hero)
   if(kind==='siyaya')dressClassic(model,requested,hero)
+  if(requested==='taxi'&&hero){
+    fitSesBody(model)
+    fitSesFront(model)
+    fitSesRear(model)
+    fitSesCabin(model)
+  }
   if(setup&&hero)applyFitment(model,setup)
   return finishVehicle(model)
 }

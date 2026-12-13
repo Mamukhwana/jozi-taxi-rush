@@ -1,5 +1,6 @@
 // Wheel pivots are the original model's rotating, steering axle centres.
 // Change only their geometry and material, never the drive controller.
+import {dressSesWheel} from './ses-wheel.js'
 import {tooling,wheelFinish} from './rims.js'
 export {fitFactoryWheels,preloadWheels} from './rims.js'
 
@@ -46,6 +47,7 @@ export function applyFitment(root,setup={},door){
       mesh.geometry=factory?geometry:tooling(rim,mesh.position.y)
       mesh.scale.x=factory?x:Math.sign(mesh.position.x)
       mesh.material=factory?material:wheelFinish
+      dressSesWheel(mesh,wheelFinish)
     }
     profile.rim=rim
   }

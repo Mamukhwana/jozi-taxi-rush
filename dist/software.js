@@ -453,7 +453,7 @@ export class SoftwareRenderer {
     this.far=camera.far;
     this.zbuf.fill(0);
     const cam=camera.matrixWorld.elements;this.eye=cam;
-    this.dark=this.pools&&!this.studio?night.value:0;
+    this.dark=this.pools||this.studio?night.value:0;
     if(this.dark>0){
       this.lamps??=new RoadLights();
       this.lamps.update(scene,cam);

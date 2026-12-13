@@ -1,0 +1,120 @@
+body.inspecting #menu,body.inspecting #tools{visibility:hidden}
+body.play #sesReturn{display:none}
+#ses{
+  --lip:clamp(16px,3.4vw,75px);--line:#ffffff20;
+  position:fixed;inset:0;z-index:40;isolation:isolate;display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto auto;
+  background:#101318;color:#f9f9f9;font:19px/1.1 Cond,Arial,sans-serif;
+}
+#ses button{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;min-height:40px;border-radius:8px}
+#ses button:hover{background-color:#ffffff15}
+#ses button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+#ses svg{height:20px;width:20px}
+#ses header,#ses footer,.sesSwitch,#sesOptions,#sesZoom,.sesViews,.sesName,#sesHint{display:flex;align-items:center}
+#ses header,#ses footer{padding-inline:max(var(--lip),env(safe-area-inset-left)) max(var(--lip),env(safe-area-inset-right))}
+#ses header{
+  padding-block:calc(clamp(13px,2.05vh,32px) + env(safe-area-inset-top)) clamp(13px,2.05vh,32px);
+  gap:clamp(10px,1.55vw,32px);border-bottom:1px solid var(--line)
+}
+#sesMenu{width:41px;border:1px solid var(--line)}
+.sesName{align-items:flex-start;flex-direction:column;gap:5px;margin-right:auto}
+.sesName strong{font:normal clamp(26px,3.5vh,44px)/1.1 Anton;letter-spacing:.02em;transform:skewX(-5deg)}
+.sesName small,.sesLabel{font:16px/1 Cond;letter-spacing:.125em;text-transform:uppercase;color:#b7bcc6}
+.sesName small{font-size:13px;color:var(--gold)}
+.sesSwitch{padding:4px;background:#20242b;border-radius:10px;gap:1px}
+#ses .sesSwitch button{color:#c1c5ce;padding:0 14px;min-height:36px}
+#ses .sesSwitch button[aria-pressed=true]{background:#404650;box-shadow:0 1px 3px #0002;color:#fff}
+#ses #sesDrive{height:46px;gap:18px;font-size:22px;padding-inline:24px;color:#161616;background:var(--gold)}
+#ses #sesDrive:hover{background:#ffdc50}
+#sesStage{position:relative;overflow:hidden;background:#181c20;isolation:isolate}
+#sesCar{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#sesCar:active{cursor:grabbing}
+#sesCar:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
+#sesPhoto{position:absolute;inset:0;display:flex;background:#191c20;align-items:center;justify-content:center;container-type:size}
+#sesPhoto>div{width:min(100cqw,150cqh);aspect-ratio:1.5;background-size:200% 200%;background-repeat:no-repeat}
+#sesLoad{position:absolute;inset:0;background:#12151b;display:grid;place-items:center;color:#ddd;z-index:1;pointer-events:none}
+#sesOptions{position:absolute;inset:auto max(var(--lip),env(safe-area-inset-right)) 20px auto;gap:10px}
+#sesZoom,#sesSeat,#sesDoor,#sesHint{border-radius:9px;border:1px solid #fff3;background:rgba(15,17,22,.85);backdrop-filter:blur(12px);box-shadow:0 4px 16px #090e1622}
+#ses #sesDoor,#ses #sesSeat{padding-inline:14px;min-height:42px}
+#ses #sesDoor[aria-pressed=true]{color:var(--gold)}
+#ses #sesDoor:hover,#ses #sesSeat:hover{background:#15191e}
+#sesZoom button{width:42px}
+#sesHint{pointer-events:none;position:absolute;bottom:20px;left:max(var(--lip),env(safe-area-inset-left));height:42px;gap:8px;padding:0 15px;font-size:17px}
+#sesHint svg{width:22px;height:22px}
+.sesViews{justify-content:center;border-bottom:1px solid var(--line);height:clamp(45px,6.8vh,70px);gap:clamp(7px,2vw,44px);background:#181c22}
+#ses .sesViews button{height:100%;padding:0 10px;color:#bcc1c9;position:relative;border-radius:0}
+#ses .sesViews button[aria-pressed=true]{color:var(--gold)}
+.sesViews button[aria-pressed=true]:after{content:"";position:absolute;bottom:0;inset-inline:5px;height:3px;background:var(--gold)}
+#ses footer{justify-content:center;gap:clamp(28px,6vw,116px);padding-block:clamp(14px,2.4vh,32px) calc(clamp(14px,2.8vh,40px) + env(safe-area-inset-bottom))}
+.sesRims{width:min(62%,860px)}
+.sesDrop{width:min(32%,440px)}
+.sesLabel{margin-bottom:10px}
+#ses footer [role=group]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+#ses .sesDrop [role=group]{grid-template-columns:repeat(3,minmax(0,1fr))}
+#ses footer button{border:1px solid #ffffff29;background-color:#1a1e25;height:clamp(56px,8vh,90px);font-size:clamp(16px,1.38vw,22px)}
+#ses footer button:hover{background-color:#2b2e34}
+#ses footer button[aria-pressed=true]{color:var(--gold);border-color:var(--gold);background:#ffca0b0c;box-shadow:inset 0 0 0 .5px var(--gold)}
+#ses footer i{flex-shrink:0;width:clamp(39px,min(4.3vw,6.9vh),74px);aspect-ratio:1;clip-path:circle(44.3% at 50% 49%);background:url(look-rims.webp);background-size:200% 200%}
+@media(max-width:1020px){
+  #ses{--lip:16px;font-size:17px}
+  #ses .sesLight span{display:none}
+  #ses .sesSwitch button{padding-inline:10px}
+  #ses #sesDrive{padding-inline:15px;gap:10px}
+  #ses footer{gap:18px}
+  #ses footer [role=group]{gap:6px}
+  #ses footer button{gap:2px}
+  .sesRims{width:64%}.sesDrop{width:36%}
+}
+@media(max-width:760px) and (min-height:561px){
+  #ses header{display:grid;grid-template-columns:auto 1fr auto;gap:12px;padding-block:calc(14px + env(safe-area-inset-top)) 11px}
+  .sesName strong{font-size:26px}
+  .sesName small{font-size:11px;letter-spacing:.08em}
+  .sesMode{grid-row:2;grid-column:1/3}
+  .sesLight{grid-row:2;grid-column:3}
+  #ses .sesSwitch button{padding:0 5px;flex:1}
+  #ses #sesDrive{height:41px;font-size:19px;min-width:112px}
+  .sesViews{gap:0;height:47px;justify-content:space-around}
+  #ses .sesViews button{font-size:clamp(13px,3.95vw,18px);padding-inline:3px;flex:1}
+  #sesOptions{bottom:12px}
+  #sesZoom button{width:36px}
+  #sesHint{font-size:15px;height:36px;bottom:auto;top:11px;padding-inline:10px}
+  #ses footer{flex-direction:column;gap:13px;padding-block:14px calc(16px + env(safe-area-inset-bottom))}
+  .sesRims,.sesDrop{width:100%}
+  .sesLabel{font-size:14px;margin-bottom:7px}
+  #ses footer .sesRims button{flex-direction:column;height:clamp(66px,9.4vh,90px);font-size:clamp(13px,3.8vw,17px);gap:1px}
+  #ses footer i{width:clamp(39px,5.9vh,60px)}
+  #ses footer .sesDrop button{height:41px}
+}
+@media(max-height:560px){
+  #ses{--lip:12px;font-size:16px}
+  #ses header{gap:8px;padding-block:calc(5px + env(safe-area-inset-top)) 5px}
+  .sesName small,.sesLight span,#ses .sesMode svg,#sesHint,.sesLabel{display:none}
+  .sesName strong{font-size:21px}
+  #ses #sesDrive{height:35px;font-size:18px;gap:6px}
+  #ses .sesSwitch button{min-height:27px;padding-inline:9px}
+  #ses button,#ses #sesDoor{min-height:35px}
+  #sesMenu,#sesZoom button{width:33px}
+  #sesOptions{bottom:9px;align-items:flex-end;flex-direction:column;gap:5px}
+  #ses footer{padding-block:6px calc(7px + env(safe-area-inset-bottom));gap:12px}
+  #ses footer button{height:40px;font-size:15px}
+  #ses footer i{width:32px}
+  .sesViews{height:36px;gap:12px}
+  .sesViews button{padding-inline:6px}
+}
+@media(max-width:884px) and (max-height:560px){
+  #ses footer .sesRims button{font-size:0;gap:0}
+  #ses footer i{width:38px}
+  .sesRims{width:50%}.sesDrop{width:50%}
+  #sesOptions{flex-direction:column;align-items:flex-end}
+  #ses .sesViews button{padding-inline:3px}
+  #sesPhoto>div{width:min(100%,150cqh)}
+}
+@media(max-width:600px) and (max-height:560px){
+  .sesName,#sesDrive svg,#sesMenu,.sesMode svg{display:none!important}
+  #ses header{justify-content:space-between}
+  #ses .sesSwitch button,#ses #sesDrive{padding-inline:6px;font-size:15px}
+  #ses .sesViews button{font-size:14px;padding-inline:1px}
+  .sesViews{gap:5px}
+  #ses footer button{font-size:12px}
+  #sesZoom{display:none}
+}

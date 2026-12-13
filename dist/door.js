@@ -267,7 +267,7 @@ export function fitDoor(root,kind){
     glass.onBeforeCompile=original.onBeforeCompile
     glass.customProgramCacheKey=original.customProgramCacheKey
   }
-  const shell=classic?['face-paint','face-glass','trim']:['side','inward','privacy','trim']
+  const shell=classic?['face-paint','face-glass','trim']:['side','inward','privacy','trim','Door seals and sills']
   // Retain an aperture on the vertex-colour fallback if a texture could
   // not be decoded. The fallback shell is made of paint and glass.
   if(!classic&&!root.getObjectByName('side'))shell.push('paint','glass')
@@ -300,13 +300,14 @@ export function fitDoor(root,kind){
   interior(frame,slider,classic,edge,edgeEnd,front,rear,low,top,step)
   frame.add(slider);frame.visible=false
   const tips=[]
+  const sesCabin=!!root.getObjectByName('Ses’fikile dashboard')
   for(const [i,z] of (classic?[1.224,.457]:[1.338,.483]).entries()){
     const tipped=new T.Group(),x=classic?-.352:-.357,y=classic?.792:1.056,w=classic?.342:.466
     tipped.position.set(x,y,z)
     const cushion=fittings(tipped,'Folding aisle seat')
-    cushion.box(-w*.5,0,-.193,w,.098,.414,0x474649)
-    cushion.box(-w*.5,.226,.016,w,.391,.095,classic?0x4e5054:0x897a67)
-    cushion.box(-w*.5,.475,.043,w*.52,.17,.109,classic?0x49494a:0x897a67)
+    cushion.box(-w*.5,0,-.193,w,.098,.414,sesCabin?0x877559:0x474649)
+    cushion.box(-w*.5,.226,.016,w,.391,.095,classic?0x4e5054:sesCabin?0xa79476:0x897a67)
+    cushion.box(-w*.5,.475,.043,w*.52,.17,.109,classic?0x49494a:sesCabin?0xaa9c7e:0x897a67)
     cushion.build()
     tips.push({tipped,slot:i?11:7})
     frame.add(tipped)

@@ -2,6 +2,33 @@
 
 Browser driving game set in a compact recreation of Johannesburg CBD. Serve the contents of `dist` over HTTP. The game and original music run locally. Live radio uses broadcaster streams. Online driver standings use Cloudflare D1.
 
+## Ses’fikile preview
+
+This review branch opens directly in the Ses’fikile studio. Drag the taxi to rotate or tilt, or select a preset. The cabin has a front and a second-row camera. Use Concept to see the original single-angle art for the selected wheels. The opposite side, rear, underbody and interior details are interpretations. Vehicle proportions use the [Toyota SA Ses’fikile specifications](https://media.cdntoyota.co.za/spec-sheets/Haice-Ses-fikile.pdf). The exterior artwork is illustrative.
+
+Test drive carries your wheel, suspension and day or night choice into free roam. It starts in the Bree rank lane with MTN selected on the GPS. Pause and select Return to studio to adjust the vehicle. Use the menu button for the regular game. The extra detail is restricted to the player’s Ses’fikile and the garage. Rank and traffic taxis retain the distance models.
+
+### Build the review files
+
+Run the following from the repository root with Node 20 or newer. The game itself is served directly from `dist`. Only the optional export tools need the two additional npm packages.
+
+```sh
+npm install --no-save esbuild @napi-rs/canvas
+node tools/ses-bundle.cjs Sesfikile-Drive.html
+node tools/ses-export.cjs /tmp/Sesfikile.glb
+blender -b --factory-startup --python-exit-code 1 --python tools/ses-blender.py
+```
+
+The single HTML includes game assets and uses a local driver profile. Server features are disabled in this file. Live radio stations still need connectivity. The model export defaults to factory height and factory steel wheels. Use `RIM=mesh`, `RIM=sport` or `RIM=dish` and `DROP=street` or `DROP=low` when running the exporter to bake other options. The Blender 4.3+ script writes an editable studio and JPEG into /tmp. It hides the driver in the studio. See the script header for output path overrides.
+
+### Verification
+
+```sh
+for test_file in tests/*.mjs; do node "$test_file" || exit 1; done
+```
+
+Open the offline HTML in a browser and check all seven angle buttons, the second row, opening and closing the door, both lights, all four rims, and all three heights. Check that Test drive carries the selected wheels and height to the road and that the pause menu returns to the preview.
+
 ## Version 10
 
 The menu starts loading the driving assets, local music and dialogue. The loading screen waits for the city, vehicle pool, graphics setup and available audio before the clock starts. Live stations stream on request. The compact profile uses smaller textures and wheel meshes. Auto adjusts quality to measured frame times. The browser can still need time to build a new scene after a taxi change.

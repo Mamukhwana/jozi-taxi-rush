@@ -73,7 +73,7 @@ export function finishVehicle(model){
           float skyFactor=smoothstep(-.155,.37,carRay.y);
           vec3 openLight=mix(vec3(.78,.81,.855),vec3(1.),footAO);
           vec3 thermal=mix(vec3(1.09,1.,.94),vec3(.93,.99,1.085),skyFactor);
-          float dusk=carNight*(1.-showroom);
+          float dusk=carNight;
           incident*=1.-.93*dusk;
           outgoingLight*=1.-.34*dusk;
           outgoingLight*=openLight*(1.-ks*.72);
