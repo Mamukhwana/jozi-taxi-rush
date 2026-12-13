@@ -1,3 +1,4 @@
+import {bossView} from './boss-view.js'
 import {compact,compactSky,displaySize} from './device.js'
 import {FrameBudget} from './performance.js'
 import {rivalView} from './rivals.js'
@@ -484,6 +485,8 @@ export class World{
     }
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
     if(this.dome)this.dome.position.copy(cam.position)
+    if(game.convoy)this.executive??=bossView(this)
+    this.executive?.(game,dt)
     this.lights?.(game,this.active,cam,hero.visible)
     // Keep the light projection locked to its texel grid as the taxi turns.
     if(this.optics){

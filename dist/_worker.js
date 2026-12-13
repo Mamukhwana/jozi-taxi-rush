@@ -163,7 +163,7 @@ async function league(req,db){
     .bind(token,today(),bonus,info.clean===true?1:0,rival).run()
   const row=await db.prepare('SELECT admin FROM drivers WHERE driver=?').bind(driver).first()
   // Leaderboard results always use normal operating profit.
-  return reply({name,net,week,bonus:row?.admin?4*Math.max(0,net):0})
+  return reply({name,net,week,bonus:row?.admin?99*Math.max(0,net):0})
 }
 export default {async fetch(request,env){
   if(new URL(request.url).pathname!=='/api/mageza')return env.ASSETS.fetch(request)

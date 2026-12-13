@@ -26,7 +26,7 @@ for(let k=0;k<2;k++){
   assert.equal((await call({...q,token})).status,400)
   db.prepare('UPDATE runs SET started=?').run(Date.now()-400000)
   assert.equal((await call({...q,token,pax:100})).status,400)
-  assert.equal((await (await call({...q,token})).json()).bonus,k?2764:0)
+  assert.equal((await (await call({...q,token})).json()).bonus,k?68409:0)
   assert.equal((await call({...q,token})).status,400)
 }
 const {results}=await (await call()).json()

@@ -1,3 +1,4 @@
+import {convoy} from './boss.js'
 import {mountInspection} from './inspection.js'
 import {heroAngle} from './garage.js'
 import {compact} from './device.js'
@@ -130,7 +131,7 @@ function warmup(){
 }
 setTimeout(()=>{warmup().catch(()=>{loading=null});stereo.preload();voices.preload()},160)
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(r))
-async function start(newtown=false,roam=null,fromLast=false,strike=null,origin=null){
+async function start(newtown=false,roam=null,fromLast=false,strike=null,origin=null,executive=null){
   if(mode==='loading')return
   if(!roam&&!data.profile)return register(()=>start(newtown===true))
   if(!roam&&data.due)return maintenance()
@@ -160,6 +161,7 @@ async function start(newtown=false,roam=null,fromLast=false,strike=null,origin=n
       Object.assign(game.p,{x:prev.p.x,z:prev.p.z,yaw:prev.p.yaw,grace:2})
       game.minutes=prev.minutes
     }
+    if(executive){game.convoy=executive;world.view=0}
     if(roam)game.explore(roam,true)
     await world.prepare(game,step)
     nextGps=0;toastUntil=0;acc=0
@@ -326,7 +328,7 @@ async function verifyProfile(){
 }
 function driverCode(){return identity?.ref?'Driver ID  ·  '+identity.ref:'Saved on this browser'}
 function benefits(){
-  return identity?.admin?'Admin  ·  5× positive shift profit  ·  50% licence draw':'Standard driver  ·  0.5% licence draw'
+  return identity?.admin?'Admin  ·  100× positive shift profit  ·  50% licence draw':'Standard driver  ·  0.5% licence draw'
 }
 function register(after=career){
   const old=data.profile
@@ -542,11 +544,30 @@ function career(){
   $('showAnalytics').onclick=()=>{if(identity?.admin)insights({openPanel,driver,career,dismiss,money})}
   verifyProfile()
 }
+function bossGarage(){
+  const actions=[]
+  const launch=(style,wars)=>{
+    const b=convoy(driver,identity,style,wars)
+    if(b)start(false,b.target,false,null,null,b)
+  }
+  for(const [style,name] of [['sedan','Executive saloon'],['suv','Presidential SUV']]){
+    actions.push([name,()=>launch(style,false)])
+    if((data.acquired?.length||0)<3)actions.push([name+' · Boss wars',()=>launch(style,true)])
+  }
+  actions.push(['Back',ownership])
+  openPanel('bossGarage','Taxi Boss',rows([['Security','Two guards + SUV'],['Protection',identity?.admin?'Armoured · protected in rival encounters':'Standard'],['Businesses acquired',(data.acquired||[]).join(', ')||'None']])+
+    '<p>Drive to each GPS stop and park to inspect the fleet. Step out to walk with your guards. Your taxis earn R55 each per completed shift when hired out.</p>'+
+    '<p>Boss wars is optional. Fictional gunfire and off-screen deaths occur during disputes. Security responds automatically. Survive to inherit the rival fleet. An evacuation ends the patrol.</p>',actions,privateText(data.profile?.business)||'Fleet operations')
+}
 function ownership(){
   const count=boss.trips(),can=count>=tripTarget
   let info='<div class="bossProgress"><b>'+count+' / 50 trips</b><i style="width:'+Math.min(100,count*2)+'%"></i></div>'+
     rows([['Owner’s licence',data.licensed?'Licensed':money(licenceFee)],['Savings after bills',money(boss.funds())],['Fleet size',data.fleet.length]])
   const actions=[]
+  if(data.licensed&&data.fleet.length){
+    if(mode==='paused'&&!game.free)info+='<p>Finish your shift or return to the main menu to launch a fleet patrol.</p>'
+    else actions.push(['Taxi Boss · Fleet patrol',bossGarage])
+  }
   if(!can)info+='<p>Finish '+(50-count)+' more six-stop trips to unlock your licence. Save your earnings to buy a minibus.</p>'
   else if(data.due||data.damage>=50)info+='<p>Visit Toyota Service before buying a licence or a taxi.</p>'
   else if(!data.licensed){
@@ -619,7 +640,7 @@ function pause(){
   if(mode!=='driving')return
   if(game.towing||game.washing)return openPanel('pause','Paused','<p>'+ (game.towing?'Roadside recovery':'Taxi wash')+' in progress</p>',[['Resume',play]])
   openPanel('pause',game.free?'Free roam':'Shift paused','<p>'+game.target.name+'  ·  '+clockText(game.minutes)+'  ·  '+money(data.wallet)+' in wallet</p><p id="graphicsNote">'+graphicsNote()+'</p>',[
-    ['Resume',play],...(breakChoice(game)?[[breakChoice(game),takeBreak]]:[]),['Driver profile',career],['Scoreboard',board],['Graphics · '+graphics,cycleGraphics],['Sound system',musicPanel],['Cabin voices',cabinMenu],
+    ['Resume',play],...(game.convoy?[["Resume fleet route",()=>routeTo(game.convoy.target)],['Boss garage',bossGarage]]:[]),...(breakChoice(game)?[[breakChoice(game),takeBreak]]:[]),['Driver profile',career],['Scoreboard',board],['Graphics · '+graphics,cycleGraphics],['Sound system',musicPanel],['Cabin voices',cabinMenu],
     ...(!game.hold&&!game.walker?[[game.damage?'Repair or tow':'Toyota Service',()=>game.damage?breakdown():routeTo(workshop)],['Taxi wash',()=>routeTo(wash)],['Change taxi',garage],['Shift time',shiftTime],['Destinations',roamMenu],['Reset taxi',()=>{reset();play()}]]:[]),
     ...(!game.walker?[['Photo mode',photoMode]]:[]),...(game.free?[['Return to studio',()=>{goHome();sesStudio.open()}]]:[]),['Route map',routeMap],['How to play',help],[game.free?'Start shift':'Restart shift',()=>start()],['Main menu',goHome]
   ],game.roam?'Johannesburg':'Stop '+(game.index+1)+' of '+stops.length)
@@ -639,7 +660,7 @@ function finish(){
       const receipt=await league('finish',{token,key:data.key,pax:g.delivered,street:g.streetTotal,cost:g.cost,bonus:g.onTime,rival:g.rivalCash,clean:g.hits===0&&!g.fees,seconds:Math.floor(g.time)})
       if(receipt.bonus>0){
         data.wallet+=receipt.bonus;driver.today().gross+=receipt.bonus;driver.save()
-        el.textContent='Admin bonus +'+money(receipt.bonus)+' · 5× profit '+money(net+receipt.bonus)+'. Weekly table uses standard profit.'
+        el.textContent='Admin bonus +'+money(receipt.bonus)+' · 100× profit '+money(net+receipt.bonus)+'. Weekly table uses standard profit.'
       }else el.textContent='Added to the weekly table. Service the taxi before your next shift.'
       verifyProfile()
     }catch{el.textContent='Saved on this device. City score was not submitted.'}
@@ -797,11 +818,11 @@ function hud(v){
   const {off,add,queue}=game.service
   const n=passengerCount(game)
   set('pax',n);set('cash',money(data.wallet))
-  set('roadName',r.street);set('stage',game.roam?'Free roam':(game.index+1)+'/6  ·  '+clockText(game.minutes)+(peak(game.minutes)?'  ·  Rush':''))
+  set('roadName',r.street);set('stage',game.convoy?(game.convoy.wars?'Boss wars':'Fleet patrol'):game.roam?'Free roam':(game.index+1)+'/6  ·  '+clockText(game.minutes)+(peak(game.minutes)?'  ·  Rush':''))
   set('stopName',t.name)
-  set('status',(100-game.damage)+'% taxi'+(data.due?' · Service':driver.balance()?' · '+money(driver.balance()):''))
+  set('status',game.convoy?(game.convoy.armoured?'Armoured':'Security escort'):(100-game.damage)+'% taxi'+(data.due?' · Service':driver.balance()?' · '+money(driver.balance()):''))
   $('status').classList.toggle('urgent',game.damage>=50||data.due||!!driver.balance())
-  const task=game.roam?'Tap map to reroute':off&&add?off+' off  ·  '+add+' on':add?'Pick up '+add:'Drop off '+off
+  const task=game.convoy&&game.roam===game.convoy.target?'Park to inspect':game.roam?'Tap map to reroute':off&&add?off+' off  ·  '+add+' on':add?'Pick up '+add:'Drop off '+off
   set('length',(dir.action==='stop'||near?'':Math.round(r.len)+' m  ·  ')+task+(queue>add?' · '+queue+' waiting':''))
   icon($('turn'),near?'pin':dir.action==='stop'?(meters<45?'pin':'go'):dir.action==='uturn'?'uturn':dir.action==='straight'?'go':'bend')
   $('turn').querySelector('svg').style.transform=dir.action==='left'?'scaleX(-1)':''
@@ -827,6 +848,7 @@ function hud(v){
   else if(game.roam===wash&&meters<15)msg='Stop in the wash bay'
   else if(game.roam===workshop&&meters<15)msg=inWorkshop(game)?'Stop for service':'Pull into the Toyota service bay'
   else if(!game.started)msg=touch()?'Hold Gas to drive':'Press W or ↑ to start driving'
+  else if(near&&game.convoy&&game.roam===game.convoy.target)msg=game.convoy.stage==='drive'?'Stop for fleet patrol':'Security on site'
   else if(near)msg=game.roam?'You’ve arrived  ·  Tap map for destinations':'Brake and hold to stop'
   else if(ready)msg='Going to '+stops[game.index].name
   else if(hail&&hail.meters<33)msg=(hail.kerb?'Brake for commuter':'Pull over on the left')+' · '+hail.meters+' m'
@@ -863,6 +885,23 @@ function frame(now){
     previous=oldPose
     game.tick(1/60,keys);acc-=1/60
     if(updateBreak(game)){takeRest=true;acc=0;break}
+  }
+  if(game.convoy){
+    game.convoy.tick(game,(msg,seconds,conflict)=>{
+      notify(msg,seconds)
+      if(conflict&&audio.c&&audio.running&&!audio.muted){
+        for(const delay of [0,.16,.52,1.1,1.31]){
+          const t=audio.c.currentTime+delay
+          audio.burst(t,.002,.23,.43,audio.filter(audio.city,'bandpass',1180,1.3))
+          audio.tone(t,160,56,.15,.23,audio.city,'triangle',.002)
+        }
+      }
+    })
+    if(game.convoy.stage==='evacuated'){
+      goHome()
+      openPanel('evacuation','Security evacuation','<p>Your guards took you to safety. You keep your fleet.</p>',[['Boss garage',bossGarage],['Main menu',goHome]])
+      return
+    }
   }
   playStats.update(game)
   picket(game,dt)
