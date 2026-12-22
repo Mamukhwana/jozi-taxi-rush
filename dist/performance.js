@@ -34,7 +34,10 @@ export class FrameBudget {
   }
   sample(seconds){
     if(this.skip){this.skip--;return false}
-    if(!Number.isFinite(seconds)||seconds<=0||seconds>1)return false
+    if(!Number.isFinite(seconds)||seconds<=0)return false
+    // Account for visible stalls above the physics catch-up cap, but do
+    // not let one frozen frame dominate several quality windows.
+    seconds=Math.min(1,seconds)
     this.seconds+=seconds;this.frames++
     if(seconds>(this.cpu?.055:.032))this.slow++
     if(this.seconds<1.15)return false

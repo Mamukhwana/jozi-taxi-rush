@@ -27,6 +27,7 @@ import {topSpeed,stops,dist,clamp,instructions} from './roads.js'
 import {Shift} from './sim.js'
 import {createWeather} from './weather.js'
 import {weatherLayer} from './weather-layer.js'
+import {thunderEffect} from './weather-audio.js'
 import {TaxiAudio} from './audio.js'
 import {gps,map,cityMap} from './map.js'
 
@@ -34,8 +35,8 @@ const $=id=>document.getElementById(id)
 const dialog=$('dialog'),audio=new TaxiAudio(),canvas=$('road'),ctx=$('gps').getContext('2d')
 const stereo=new TaxiStereo(audio)
 const rainLayer=weatherLayer(canvas)
-const weatherModes=['clear','rain','storm']
-const weatherLabel={clear:'Clear',rain:'Rain',storm:'Thunderstorm'}
+const weatherModes=['clear','rain','storm','flood']
+const weatherLabel={clear:'Clear',rain:'Rain',storm:'Thunderstorm',flood:'Bree curb flooding'}
 let weatherMode='clear'
 const keys={},keymap={KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',KeyH:'horn',Space:'brake'}
 const touch=()=>matchMedia('(pointer:coarse),(max-width:680px),(max-height:520px) and (max-width:980px)').matches
@@ -160,10 +161,11 @@ async function start(newtown=false,roam=null,fromLast=false,strike=null,origin=n
     await step(.42,'Preparing your taxi',true)
     world??=new worldClass(canvas,true,selected)
     saveTaxi(selected)
-    world.profile=graphics;world.budget.reset();world.cameraYaw=null;world.resize();const prev=game
+    world.profile=graphics;world.budget.reset();world.cameraYaw=null;world.mouseOrbit=0;world.resize();const prev=game
     game=new Shift(undefined,newtown===true,period,origin)
     game.weather=createWeather({seed:42,mode:weatherMode,reducedEffects:matchMedia('(prefers-reduced-motion:reduce)').matches})
-    game.drawWeather=rainLayer
+    const thunder=thunderEffect(audio)
+    game.drawWeather=(frame,rainEnabled)=>{rainLayer(frame,rainEnabled);thunder(frame,mode==='driving')}
     Object.assign(game,{dirt:data.dirt??.12,damage:data.damage,dents:data.dents.slice(),police:new Enforcement(),strike,rivals:new Rivals(),rivalCash:0,fees:0})
     game.p.siyaya=baseTaxi(selected)==='siyaya';game.p.kind=selected
     if(fromLast&&prev){
@@ -683,16 +685,27 @@ function cabinMenu(){
     for(const k of dialog.querySelectorAll('[data-lang]'))k.setAttribute('aria-pressed',String(k===b))
   }
 }
-function cycleWeather(){
-  weatherMode=weatherModes[(weatherModes.indexOf(weatherMode)+1)%weatherModes.length]
-  game.weather.setMode(weatherMode,game.time)
-  play()
+function weatherMenu(){
+  openPanel('weatherPanel','Weather',
+    '<p>Choose the weather for this drive. Shallow pooling is limited to the curb near Bree Taxi Rank and does not change grip or close roads.</p>'+
+    '<div class="languages">'+weatherModes.map(name=>
+      '<button type="button" data-weather="'+name+'" aria-pressed="'+(weatherMode===name)+'">'+weatherLabel[name]+'</button>'
+    ).join('')+'</div>',
+    [['Resume',play],['Back to pause',pauseMenu]],'Johannesburg  /  Weather')
+  const options=dialog.querySelectorAll('[data-weather]')
+  for(const button of options)button.onclick=()=>{
+    weatherMode=button.dataset.weather
+    game.weather.setMode(weatherMode,game.time)
+    for(const option of options)option.setAttribute('aria-pressed',String(option===button))
+  }
 }
 function pause(){
-  if(mode!=='driving')return
+  if(mode==='driving')pauseMenu()
+}
+function pauseMenu(){
   if(game.towing||game.washing)return openPanel('pause','Paused','<p>'+ (game.towing?'Roadside recovery':'Taxi wash')+' in progress</p>',[['Resume',play]])
   openPanel('pause',game.free?'Free roam':'Shift paused','<p>'+game.target.name+'  ·  '+clockText(game.minutes)+'  ·  '+money(data.wallet)+' in wallet</p><p id="graphicsNote">'+graphicsNote()+'</p>',[
-    ['Resume',play],...(game.convoy?[["Resume fleet route",()=>routeTo(game.convoy.target)],['Boss garage',bossGarage]]:[]),...(breakChoice(game)?[[breakChoice(game),takeBreak]]:[]),['Driver profile',career],['Scoreboard',board],['Graphics · '+graphics,cycleGraphics],['Weather · '+weatherLabel[weatherMode],cycleWeather],['Sound system',musicPanel],['Cabin voices',cabinMenu],
+    ['Resume',play],...(game.convoy?[["Resume fleet route",()=>routeTo(game.convoy.target)],['Boss garage',bossGarage]]:[]),...(breakChoice(game)?[[breakChoice(game),takeBreak]]:[]),['Driver profile',career],['Scoreboard',board],['Graphics · '+graphics,cycleGraphics],['Weather · '+weatherLabel[weatherMode],weatherMenu],['Sound system',musicPanel],['Cabin voices',cabinMenu],
     ...(!game.hold&&!game.walker?[[game.damage?'Repair or tow':'Toyota Service',()=>game.damage?breakdown():routeTo(workshop)],['Taxi wash',()=>routeTo(wash)],['Change taxi',garage],['Shift time',shiftTime],['Destinations',roamMenu],['Reset taxi',()=>{reset();play()}]]:[]),
     ...(!game.walker?[['Photo mode',photoMode]]:[]),...(game.free?[['Return to studio',()=>{goHome();sesStudio.open()}]]:[]),['Route map',routeMap],['How to play',help],[game.free?'Start shift':'Restart shift',()=>start()],['Main menu',goHome]
   ],game.roam?'Johannesburg':'Stop '+(game.index+1)+' of '+stops.length)
@@ -761,21 +774,38 @@ $('saveShot').onclick=()=>{
     },'image/png')
   }finally{world.profile=prev;world.resize();redrawPhoto()}
 }
+let dragDrive=null
+function canDragDrive(){
+  return mode==='driving'&&world&&world.view!==2&&game&&
+    !game.walker&&!game.hold&&!game.towing&&!game.washing
+}
 canvas.onpointerdown=e=>{
-  if(!world?.photo)return
-  canvas.setPointerCapture(e.pointerId)
-  dragPhoto={x:e.clientX,y:e.clientY,angle:world.photo.angle,height:world.photo.height}
+  if(e.button!==0)return
+  if(world?.photo){
+    canvas.setPointerCapture(e.pointerId)
+    dragPhoto={id:e.pointerId,x:e.clientX,y:e.clientY,angle:world.photo.angle,height:world.photo.height}
+  }else if(e.pointerType==='mouse'&&canDragDrive()){
+    canvas.setPointerCapture(e.pointerId)
+    dragDrive={id:e.pointerId,x:e.clientX,yaw:world.mouseOrbit||0}
+  }
 }
 canvas.onpointermove=e=>{
-  if(!dragPhoto||!world?.photo)return
-  world.photo.angle=dragPhoto.angle-6*(e.clientX-dragPhoto.x)/world.viewWidth
-  world.photo.height=clamp(dragPhoto.height+8*(e.clientY-dragPhoto.y)/world.viewHeight,.48,8.5)
-  redrawPhoto()
+  if(dragPhoto?.id===e.pointerId&&world?.photo){
+    world.photo.angle=dragPhoto.angle-6*(e.clientX-dragPhoto.x)/world.viewWidth
+    world.photo.height=clamp(dragPhoto.height+8*(e.clientY-dragPhoto.y)/world.viewHeight,.48,8.5)
+    redrawPhoto()
+  }else if(dragDrive?.id===e.pointerId&&canDragDrive()){
+    world.mouseOrbit=dragDrive.yaw-6*(e.clientX-dragDrive.x)/Math.max(320,world.viewWidth)
+  }
 }
-canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>{dragPhoto=null}
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+  if(dragPhoto?.id===e.pointerId)dragPhoto=null
+  if(dragDrive?.id===e.pointerId)dragDrive=null
+}
+canvas.ondblclick=()=>{if(canDragDrive())world.mouseOrbit=0}
 canvas.onwheel=e=>{if(world?.photo){e.preventDefault();zoomPhoto(e.deltaY<0?1.07:1/1.07)}}
 function camera(){
-  world.view=(world.view+1)%3;world.cameraYaw=null
+  world.view=(world.view+1)%3;world.cameraYaw=null;world.mouseOrbit=0
   notify(['Chase camera','Wide camera','Driver view'][world.view],1.25)
 }
 function event(e){
@@ -932,7 +962,8 @@ function frame(now){
   if(mode!=='driving')return
   // Limit catch-up work after a stall. Keep the same fixed collision
   // step at 30, 60 and 120 Hz and interpolate between completed poses.
-  const dt=clamp((now-last)*.001,0,world.cpu?.20:.13333);last=now
+  const frameSeconds=Math.max(0,(now-last)*.001);last=now
+  const dt=Math.min(frameSeconds,world.cpu?.20:.13333)
   acc+=dt
   let takeRest=false
   while(acc>=1/60){
@@ -988,7 +1019,7 @@ function frame(now){
   audio.update(dt,game.p.v,game.p.throttle,game.p.braking,game.p.steer,clamp(world.active.size/20,.25,1),selected,inCab,game.walker?dist(game.p,game.walker):0,voices.speaking)
   stereo.update(game.p,world.active,world.view===2)
   $('radio').classList.toggle('playing',stereo.playing&&!muted)
-  if(graphics==='Auto'&&world.budget.sample(dt))world.resize()
+  if(graphics==='Auto'&&world.budget.sample(frameSeconds))world.resize()
   const point=world.present(game,dt,previous,acc*60,oldWalk)
   if(now>=nextHud){
     hud(point)

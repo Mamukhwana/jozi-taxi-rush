@@ -130,6 +130,50 @@ function gazebo(m,base,trim){
   m.box(.73,.66,-.28,.68,.07,.57,white);
   m.box(.73,.31,-.565,.23,.04,.029,tin);
 }
+// A rounded, carriage-inspired canopy gives the Bree braai a silhouette
+// of its own. The cart sits on the existing stall footprint and is not a
+// replica of any branded rail carriage or an import into the road mesh.
+function breeCarriage(m,d,base,trim){
+  const frame=0x433c31,cream=0xead8ad,roof=0xe9dbbb,step=8;
+  const end=1.68,edge=1.15;
+  const profile=j=>{
+    const z=(2*j/step-1)*edge;
+    return [2.51+.43*Math.sin(Math.PI*j/step),z];
+  };
+  for(let j=0;j<step;j++){
+    const [y0,z0]=profile(j),[y1,z1]=profile(j+1);
+    m.quad([end,y0,z0],[-end,y0,z0],[-end,y1,z1],[end,y1,z1],roof,.90+.09*Math.sin(Math.PI*(j+.5)/step));
+    for(const s of [-1,1]){
+      const x=s*(end-.024);
+      const ab=[x,2.482,z0],bc=[x,2.482,z1],cd=[x,y1,z1],da=[x,y0,z0];
+      if(s<0)m.quad(ab,bc,cd,da,base);
+      else m.quad(da,cd,bc,ab,base);
+    }
+    for(const x of [-1.615,-.56,.56,1.615])
+      d.tube([x,y0+.014,z0],[x,y1+.014,z1],.009,.009,tin,4);
+  }
+  for(const s of [-1,1]){
+    const z=s*1.148;
+    m.box(0,2.244,z,3.36,.511,.025,base);
+    m.box(0,2.495,z+s*.014,3.36,.044,.042,frame);
+    m.box(0,1.989,z+s*.014,3.36,.029,.042,trim);
+    m.box(s*1.65,2.244,0,.054,.45,2.30,base);
+    m.box(s*1.665,2.485,0,.043,.04,2.32,trim);
+    for(const x of [-1.53,1.53]){
+      m.box(x,1.014,s*.951,.067,2.028,.066,frame);
+      m.box(x,.065,s*.951,.129,.13,.129,ash);
+      m.box(x,1.965,s*.951,.115,.056,.115,cream);
+      d.tube([x,1.75,s*.951],[x*.858,1.987,s*.951],.018,.018,frame,5);
+    }
+    for(let i=0;i<9;i++)
+      d.ell(-1.56+i*.39,2.486,z+s*.039,.019,.014,.009,tin,5);
+  }
+  // Low slatted kickboard and recessed painted corner stiles. Leave the
+  // serving side and customer path as open as on the folding-table stalls.
+  m.box(0,.23,-.91,2.97,.44,.043,base);
+  for(const y of [.042,.171,.316,.44])m.box(0,y,-.939,2.97,.018,.021,frame);
+  for(const x of [-1.44,1.44])m.box(x,.237,-.942,.057,.473,.024,cream);
+}
 function braai(m,detail,hot,rng){
   const x=-2.22,z=.35;
   for(let s of [-1,1]){
@@ -288,7 +332,9 @@ export function foodStalls(scene,cpu=false){
       detail.add(halo);
     }
     const m=model(),d=model(),hot=model();
-    gazebo(m,base,trim);
+    const carriage=index===0;
+    if(carriage)breeCarriage(m,d,base,trim);
+    else gazebo(m,base,trim);
     braai(m,d,hot,rng);
     counter(m,d,rng);
 
@@ -307,7 +353,7 @@ export function foodStalls(scene,cpu=false){
       plane.position.set(x,y,z);plane.rotation.y=yaw;plane.receiveShadow=true;
       group.add(plane);return plane;
     }
-    panel(paintSign(label,base,trim),3.34,.486,0,2.244,1.158);
+    panel(paintSign(label,base,trim),3.34,.486,0,2.244,carriage?1.167:1.158);
     panel(paintSign(special,base,trim),2.3,.422,-1.682,2.25,0,-Math.PI*.5);
     // Menu on a hinged A-frame angled towards vehicles approaching the rank.
     const board=panel(boardMap,.791,1.033,2.117,.722,1.259,-.652);

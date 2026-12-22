@@ -237,7 +237,8 @@ function makePedestrian(m,id,hail,rng,walk=false,vendor=false,grill=false) {
   const hiVis=id===6||id===18, wrap=id===5||id===15, scarf=id===1||id===13;
   const phonePose=!hail&&!walk&&!vendor&&[2,5,7,10,13,17,22].includes(id);
   const carry=!hail&&!vendor&&[0,4,9,12,16,22].includes(id);
-  const longSleeves=jacket||id===3||id===11||id===21||id===15;
+  const windbreaker=[7,14,19].includes(id)&&!vendor&&!hiVis;
+  const longSleeves=windbreaker||jacket||id===3||id===11||id===21||id===15;
   const vest=id===6?0xff851e:0xb8d338;
   const shirt=hiVis?vest:top;
   const parts=m.parts={id,walk,hail,phonePose,vendor,skin,shirt,hair,jeans,cap,skirt,sw:0,sections:[]};
@@ -287,6 +288,17 @@ function makePedestrian(m,id,hail,rng,walk=false,vendor=false,grill=false) {
     }
     m.quad([-.054,.927,.131],[.054,.927,.131],[.082,1.277,.138],[-.082,1.277,.138],white,.8);
     m.quad([-.082,1.277,.138],[.082,1.277,.138],[.067,1.392,.097],[-.067,1.392,.097],white);
+  } else if(windbreaker) {
+    // Different practical layers for commuters sharing the same rig.
+    const binding=id===7?0x213e49:id===14?0x37495a:0x222831;
+    const panel=id===7?0x7b94a4:id===14?0x818b9e:0x657171;
+    for(const s of [-1,1]){
+      m.quad([s*.004,1.214,.142],[s*.181,1.25,.114],[s*.166,1.318,.114],[s*.004,1.304,.129],panel);
+      tube([s*.056,1.006,.135],[s*.124,1.076,.117],.004,.004,binding,4);
+    }
+    tube([0,.951,.14],[0,1.274,.14],.005,.005,binding,4);
+    tube([0,1.274,.14],[0,1.378,.102],.005,.005,binding,4);
+    box(0,1.241,.15,.015,.028,.013,0xb5aaa1);
   } else if(id%3===0) {
     for(const y of [1.17,1.204,1.238])loft([[y,sw+.005,.14],[y+.018,sw+.006,.14]],white,10);
   } else if(!female) box(.083,1.27,.13,.051,.023,.005,white);
@@ -303,6 +315,11 @@ function makePedestrian(m,id,hail,rng,walk=false,vendor=false,grill=false) {
     loft([[.697,.218,.177,0,.016,.79],[.89,.206,.152,0,.01],[1.056,.181,.119,0,.006]],0x215357,12);
     m.quad([-.151,1.04,.147],[.151,1.04,.147],[.112,1.3,.151],[-.112,1.3,.151],0x215357);
     for(let sign of [-1,1])tube([.102*sign,1.294,.153],[.068*sign,1.416,0],.011,.011,0x24545a,4);
+    // Nearby vendors have a visible seam and pocket on work aprons.
+    const stitch=grill?0xca9762:0x7a9c91;
+    m.quad([-.104,.973,.151],[.103,.973,.151],[.091,1.101,.15],[-.089,1.101,.15],grill?0x334947:0x2a6465);
+    tube([-.088,1.101,.153],[.091,1.101,.153],.004,.004,stitch,4);
+    tube([-.102,.975,.154],[.102,.975,.154],.003,.003,stitch,4);
   }
   if(id===3||id===11||id===23) {
     for(let side of [-1,1])m.quad([side*.034,1.338,.128],[side*.103,1.354,.086],[side*.107,1.401,.043],[side*.018,1.404,.093],top,1.24);

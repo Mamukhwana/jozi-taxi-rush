@@ -6,7 +6,7 @@ import {strikeScene} from './strike.js'
 import {applyFitment} from './fitment.js'
 import {clearWashCamera,wash,showDirt} from './wash.js'
 import {walkingView} from './walking.js'
-import {placeTraffic,sampleWalker} from './presentation.js'
+import {placeTraffic,releaseBoom,sampleWalker,trafficBoom,trafficWeight} from './presentation.js'
 import {insuranceFleet} from './insurance.js'
 import {towingScene} from './towing.js'
 import {showDamage} from './damage.js'
@@ -195,7 +195,7 @@ export class World{
     this.routeGroup=new T.Group();scene.add(this.routeGroup)
     this.guide=guidance(this.routeGroup)
     this.photo=null
-    this.view=0;this.cameraYaw=null;this.profile='Auto'
+    this.view=0;this.cameraYaw=null;this.chaseBoom=1;this.profile='Auto'
     this.budget=new FrameBudget(cpu,compact)
     this.resize()
     this.queue=[];this.nextCars=new Set()
@@ -313,19 +313,15 @@ export class World{
     let p=game.walker||game.p,cars=game.cars,dmax=this.cpu?107:this.fast?164:196,near=this.queue
     near.length=0
     const angle=game.walker?.yaw??this.cameraYaw,sin=Math.sin(angle),cos=Math.cos(angle)
-    for(let c of cars.all){
-      let x=c.x-p.x,z=c.z-p.z,d=x*x+z*z
-      if(d<dmax*dmax){
-        const fwd=sin*x-cos*z
-        if(fwd< -14&&!this.photo)continue
-        if(!this.photo&&this.cpu&&d>400&&fwd<Math.sqrt(d)*.44)continue
-        // Prioritise cars on screen before cross streets. Keep all close
-        // traffic so that entries from side roads are always visible.
-        if(!this.photo&&this.fast&&d>1024&&fwd<Math.sqrt(d)*.27)continue
-        c.ds=d;near.push(c)
-      }
+    for(const c of cars.all){
+      const x=c.x-p.x,z=c.z-p.z,d=x*x+z*z
+      if(d>=(dmax+8)**2)continue
+      const fwd=sin*x-cos*z
+      const rank=trafficWeight(d,fwd,dmax,this.active.has(c),this.cpu,this.fast,!!this.photo)
+      if(rank===Infinity)continue
+      c.ds=d;c.renderRank=rank;near.push(c)
     }
-    near.sort((a,b)=>a.ds-b.ds)
+    near.sort((a,b)=>a.renderRank-b.renderRank||a.id-b.id)
     const upcoming=this.nextCars
     upcoming.clear()
     for(let i=0;i<near.length&&i<this.carLimit;i++)upcoming.add(near[i])
@@ -379,8 +375,9 @@ export class World{
   }
   draw(game,dt,fraction=1,walkerPose){
     let p=game.p,cam=this.camera,hero=this.hero,yaw=p.yaw,wide=this.view===1,bonnet=this.view===2&&!game.hold&&!game.walker&&!game.washing&&!game.towing
-    if(this.cameraYaw===null||bonnet||dt===0)this.cameraYaw=yaw
-    this.cameraYaw+=wrap(yaw-this.cameraYaw)*(1-Math.exp(-8*dt))
+    const yawTarget=yaw+((this.photo||bonnet||game.walker||game.hold||game.towing||game.washing)?0:(this.mouseOrbit||0))
+    if(this.cameraYaw===null||bonnet||dt===0)this.cameraYaw=yawTarget
+    this.cameraYaw+=wrap(yawTarget-this.cameraYaw)*(1-Math.exp(-8*dt))
     this.cameraYaw=wrap(this.cameraYaw)
     this.routeGroup.visible=!this.photo&&!game.hold&&!game.walker&&!game.washing&&!game.towing
     this.illuminate(game)
@@ -417,8 +414,15 @@ export class World{
       if(Math.abs(p.x-sx)<4.1&&p.z< -10&&p.z> -30){
         cx=clamp(cx,sx-2.6,sx+2.6);cz=Math.max(cz,-13.9);height=Math.min(3.6,height)
       }
+      if(!this.photo&&!game.walker&&!game.hold&&!game.washing&&!game.towing){
+        const focus=1.45
+        const safe=trafficBoom(p.x,focus,p.z,cx,height,cz,this.active)
+        const boom=this.chaseBoom=releaseBoom(this.chaseBoom,safe,dt)
+        cx=p.x+(cx-p.x)*boom;cz=p.z+(cz-p.z)*boom
+        height=focus+(height-focus)*boom
+      }else this.chaseBoom=1
       y=Math.atan2(p.x-cx,cz-p.z)
-    }
+    }else this.chaseBoom=1
     cam.position.set(cx,height+shake*Math.sin(54*game.time),cz)
     cam.rotation.set(-(bonnet?.075:wide?.32:.095),-y,.005*p.steer+shake*.11*Math.sin(66*game.time),'YXZ')
     cam.fov=(bonnet?69:wide?56:54)+clamp(Math.abs(p.v)*.18,0,6)+clamp((1.25-cam.aspect)*20,0,19)

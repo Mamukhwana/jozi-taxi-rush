@@ -4,6 +4,7 @@ import {lightingGLSL} from './lamps.js'
 // Linear-light rendering with a local, moving environment probe. The raw
 // cube excludes the fleet so no draw samples its own render target.
 import {RoadMirror,roadReflection} from './after-rain.js'
+import {curbWater} from './weather-effects.js'
 import * as T from './three.module.js'
 // A representative Highveld day, in the game's straightened grid.
 // East is +X, north is -Z. The noon arc tilts towards the equator.
@@ -30,6 +31,7 @@ export function updateDaylight(world,game){
   const cloud=stormSky.value=weatherState?.cloud??0
   const mist=weatherState?.fog??0,glow=weatherState?.light??0
   game.drawWeather?.(weatherState,!world.photo&&!world.cpu)
+  curbWater(scene,weatherState?.floodDepth)
   sunDirection(t,solar)
   const rise=1-smooth(650,780,t)
   const gold=1-smooth(.085,.54-.125*rise,solar.y)

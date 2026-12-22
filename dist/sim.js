@@ -14,6 +14,7 @@ export function trafficBody(kind,id){
   if(kind==='sedan')return k<16?'quest':kind
   return kind
 }
+const stopOffset=13,crossingExit=10.4
 const bodyLength={polo:3.972,citi:3.815,hilux:5.325,quest:4.62,taxi:5.38,siyaya:4.725,bakkie:5.25}
 // Relative demand along a continuous 24-hour clock. The established
 // daytime fleet and its random sequence stay unchanged at a factor of one.
@@ -119,6 +120,7 @@ function fleet(seed,p,minutes=660){
           const c=list[i]
           if(due<1||visible(game,c.x,c.z))continue
           if(c===game?.rivals?.opponent||c===game?.rivals?.driver)continue
+          setCrossing(this,c,null)
           line.reserve.push(list.splice(i,1)[0])
           due--
         }
@@ -134,8 +136,12 @@ function fleet(seed,p,minutes=660){
       for(const line of lines)all.push(...line.list)
     }
   }
-  const cars={all,lines,adjust}
+  const cars={all,lines,adjust,crossings:[new Uint16Array(nodes.length),new Uint16Array(nodes.length)]}
   cars.adjust()
+  // Seed ownership only once, for cars already in the intersection.
+  // New/recycled cars join outside this area or update at lane wrap.
+  for(const line of lines)for(const car of line.list)
+    setCrossing(cars,car,occupiedNode(line,car.u))
   return cars
 }
 // Opposing lanes and perpendicular traffic share the same junction phase.
@@ -150,6 +156,23 @@ function green(n,time,h){
   return signals[i][h?0:1]===2
 }
 
+// Ownership is per junction and axis, not an all-cars collision scan.
+function setCrossing(cars,car,node,h=car.yaw===Math.PI/2||car.yaw===-Math.PI/2){
+  const previous=car.crossing
+  if(previous===node)return
+  const count=cars.crossings?.[h?0:1]
+  if(previous&&count)count[previous.id]--
+  if(node&&count)count[node.id]++
+  car.crossing=node
+}
+function occupiedNode({positions,intersections},u){
+  for(let i=0;i<positions.length;i++){
+    const delta=positions[i]-u
+    if(delta>=-crossingExit&&delta<=crossingExit)return intersections[i]
+    if(delta>crossingExit)break
+  }
+  return null
+}
 function tickTraffic(game,dt){
   if(game.cars.minute!==Math.floor(game.minutes))game.cars.adjust?.(game)
   const {p,walker,patrol,time,cars}=game,peak=cars.factor>1
@@ -172,7 +195,8 @@ function tickTraffic(game,dt){
       let separation=(next.u-u)*side+span
       if(separation>=span)separation-=span
       if(separation===span)separation=0
-      let gap=last===0?Infinity:separation-5.7
+      const queueDistance=Math.max(5.7,((c.length||4.3)+(next.length||4.3))*.5+.55)
+      let gap=last===0?Infinity:separation-queueDistance
       if(game.claims.length)for(const job of game.claims){
         if(job.line?.list!==list||time-job.start>9)continue
         const ahead=(job.car.u-u)*side
@@ -196,21 +220,40 @@ function tickTraffic(game,dt){
       while(index<positions.length&&positions[index]<u)index++
       while(index>0&&positions[index-1]>=u)index--
       c.nextLight=index
-      const stop=index-reverse
-      if(stop>=0&&stop<positions.length){
-        const delta=(positions[stop]-u)*side-13
-        if(delta>-1&&delta<34){
-          const blocked=peak&&delta<13&&gap<delta+25&&next.braking
-          if(blocked||!green(intersections[stop],time,h))gap=Math.min(gap,delta)
-        }
+      const stop=index-reverse,node=intersections[stop]
+      const delta=node?(positions[stop]-u)*side-stopOffset:Infinity
+      if(node&&c.crossing!==node&&delta<34){
+        // A slow queue on the far side must leave enough room to
+        // clear the crossing before a vehicle commits to entering it.
+        const blocked=gap<delta+stopOffset+crossingExit&&
+          (next.v<3.5||peak&&next.braking)
+        const occupied=cars.crossings?.[h?1:0]?.[node.id]>0
+        if(blocked||occupied||!green(node,time,h))gap=Math.min(gap,delta)
       }
       gap=Math.max(0,gap)
       const ideal=Math.min(c.cruise,Math.sqrt(gap*6.8),gap*1.3)
       c.braking=ideal<c.v-.35||ideal<1
       c.v+=clamp(ideal-c.v,braking,power)
-      c.u+=side*Math.min(c.v*dt,gap)
-      if(c.u>l.max)c.u-=span
-      if(c.u<l.min)c.u+=span
+      let advance=Math.min(c.v*dt,gap)
+      let nextU=u+side*advance,wrapped=nextU>l.max||nextU<l.min
+      if(wrapped){
+        const entry=occupiedNode({positions,intersections},nextU+(nextU>l.max?-span:span))
+        if(entry&&cars.crossings?.[h?1:0]?.[entry.id]>0){
+          nextU=side>0?l.max:l.min
+          advance=Math.abs(nextU-u)
+          c.v=0;c.braking=true;wrapped=false
+        }
+      }
+      c.u=nextU
+      if(wrapped){
+        c.u+=nextU>l.max?-span:span
+        setCrossing(cars,c,occupiedNode({positions,intersections},c.u),h)
+      }else{
+        if(c.crossing&&(c.u-(h?c.crossing.x:c.crossing.z))*side>crossingExit)
+          setCrossing(cars,c,null,h)
+        if(node&&advance>0&&advance>delta+1e-7&&c.crossing!==node)
+          setCrossing(cars,c,node,h)
+      }
       if(h)c.x=c.u;else c.z=c.u
       c.ignore=Math.max(0,c.ignore-dt)
       if(!nearLane||Math.abs((h?p.x:p.z)-c.u)>6)continue
@@ -378,6 +421,7 @@ export class Shift{
         const j=this.cars.all.indexOf(car)
         if(j>=0)this.cars.all.splice(j,1)
       }
+      if(this.time-claim.start>=9&&car.crossing)setCrossing(this.cars,car,null,claim.line.l.h)
       if(this.time-claim.start>=14){
         claim.line.recovering--
         car.damage=0;car.dents=null
