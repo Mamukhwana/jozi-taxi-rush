@@ -25,12 +25,18 @@ import {sandtonStops} from './roads.js'
 import {TaxiStereo} from './music.js'
 import {topSpeed,stops,dist,clamp,instructions} from './roads.js'
 import {Shift} from './sim.js'
+import {createWeather} from './weather.js'
+import {weatherLayer} from './weather-layer.js'
 import {TaxiAudio} from './audio.js'
 import {gps,map,cityMap} from './map.js'
 
 const $=id=>document.getElementById(id)
 const dialog=$('dialog'),audio=new TaxiAudio(),canvas=$('road'),ctx=$('gps').getContext('2d')
 const stereo=new TaxiStereo(audio)
+const rainLayer=weatherLayer(canvas)
+const weatherModes=['clear','rain','storm']
+const weatherLabel={clear:'Clear',rain:'Rain',storm:'Thunderstorm'}
+let weatherMode='clear'
 const keys={},keymap={KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',KeyH:'horn',Space:'brake'}
 const touch=()=>matchMedia('(pointer:coarse),(max-width:680px),(max-height:520px) and (max-width:980px)').matches
 const read=(key)=>{try{return localStorage.getItem('jozi-'+key)}catch{return null}}
@@ -94,7 +100,7 @@ function goHome(){
 }
 function play(){
   $('radio').disabled=false
-  dialog.close();panel='';mode='driving';last=performance.now();nextHud=0;previous=null
+  dialog.close();panel='';mode='driving';last=performance.now();nextHud=0;previous=null;oldWalk.walker=null
   playStats.flush(game)
   audio.unlock();audio.active(true);stereo.active(true)
   document.body.classList.add('play')
@@ -156,6 +162,8 @@ async function start(newtown=false,roam=null,fromLast=false,strike=null,origin=n
     saveTaxi(selected)
     world.profile=graphics;world.budget.reset();world.cameraYaw=null;world.resize();const prev=game
     game=new Shift(undefined,newtown===true,period,origin)
+    game.weather=createWeather({seed:42,mode:weatherMode,reducedEffects:matchMedia('(prefers-reduced-motion:reduce)').matches})
+    game.drawWeather=rainLayer
     Object.assign(game,{dirt:data.dirt??.12,damage:data.damage,dents:data.dents.slice(),police:new Enforcement(),strike,rivals:new Rivals(),rivalCash:0,fees:0})
     game.p.siyaya=baseTaxi(selected)==='siyaya';game.p.kind=selected
     if(fromLast&&prev){
@@ -385,7 +393,7 @@ function foot(){
     notify(game.walker?'Walk up to the taxi door':game.hold?'Wait until boarding ends':'Stop somewhere with space beside the taxi')
     return
   }
-  clearInput();world.cameraYaw=null;nextGps=0
+  clearInput();world.cameraYaw=null;nextGps=0;previous=null;oldWalk.walker=null
   notify(game.walker?'On foot · Hold Space to run':'Back in the taxi')
   hud(world.draw(game,0))
 }
@@ -675,11 +683,16 @@ function cabinMenu(){
     for(const k of dialog.querySelectorAll('[data-lang]'))k.setAttribute('aria-pressed',String(k===b))
   }
 }
+function cycleWeather(){
+  weatherMode=weatherModes[(weatherModes.indexOf(weatherMode)+1)%weatherModes.length]
+  game.weather.setMode(weatherMode,game.time)
+  play()
+}
 function pause(){
   if(mode!=='driving')return
   if(game.towing||game.washing)return openPanel('pause','Paused','<p>'+ (game.towing?'Roadside recovery':'Taxi wash')+' in progress</p>',[['Resume',play]])
   openPanel('pause',game.free?'Free roam':'Shift paused','<p>'+game.target.name+'  ·  '+clockText(game.minutes)+'  ·  '+money(data.wallet)+' in wallet</p><p id="graphicsNote">'+graphicsNote()+'</p>',[
-    ['Resume',play],...(game.convoy?[["Resume fleet route",()=>routeTo(game.convoy.target)],['Boss garage',bossGarage]]:[]),...(breakChoice(game)?[[breakChoice(game),takeBreak]]:[]),['Driver profile',career],['Scoreboard',board],['Graphics · '+graphics,cycleGraphics],['Sound system',musicPanel],['Cabin voices',cabinMenu],
+    ['Resume',play],...(game.convoy?[["Resume fleet route",()=>routeTo(game.convoy.target)],['Boss garage',bossGarage]]:[]),...(breakChoice(game)?[[breakChoice(game),takeBreak]]:[]),['Driver profile',career],['Scoreboard',board],['Graphics · '+graphics,cycleGraphics],['Weather · '+weatherLabel[weatherMode],cycleWeather],['Sound system',musicPanel],['Cabin voices',cabinMenu],
     ...(!game.hold&&!game.walker?[[game.damage?'Repair or tow':'Toyota Service',()=>game.damage?breakdown():routeTo(workshop)],['Taxi wash',()=>routeTo(wash)],['Change taxi',garage],['Shift time',shiftTime],['Destinations',roamMenu],['Reset taxi',()=>{reset();play()}]]:[]),
     ...(!game.walker?[['Photo mode',photoMode]]:[]),...(game.free?[['Return to studio',()=>{goHome();sesStudio.open()}]]:[]),['Route map',routeMap],['How to play',help],[game.free?'Start shift':'Restart shift',()=>start()],['Main menu',goHome]
   ],game.roam?'Johannesburg':'Stop '+(game.index+1)+' of '+stops.length)
@@ -823,6 +836,7 @@ function hud(v){
   show('condition',!busy)
   set('foot',w?'Enter taxi':'Exit taxi')
   show('instruments',!w);show('run',!!w)
+  show('driveTips',!w);show('walkTips',!!w)
   document.querySelector('[data-drive="horn"]').hidden=!!w
   if($('pedals').classList.contains('walking')!==!!w){
     $('pedals').classList.toggle('walking',!!w)
@@ -831,7 +845,7 @@ function hud(v){
   }
   show('view',!w&&!busy)
   const hail=game.nearbyHail()
-  const ready=hail?.ready&&!game.police?.prompt
+  const ready=!w&&hail?.ready&&!game.police?.prompt
   show('pickup',!!ready)
   if(ready){
     const wrong=game.patrol.wrongRoute(game)
@@ -839,7 +853,9 @@ function hud(v){
     set('pickup',(touch()?'':'X  ·  ')+(wrong?'Pick up off route · −R60':'Pick up · R18'))
   }
   if(w){
-    set('stage','On foot · '+clockText(game.minutes));set('stopName','Parked taxi')
+    const time=clockText(game.minutes)
+    if(game.roam)set('time',time)
+    set('stage','On foot · '+time);set('stopName','Parked taxi')
     set('length',Math.round(dist(w,p))+' m away');set('turnDist','Walk');icon($('turn'),'pin')
     set('roadName','On foot')
     show('dialogue',false);show('marker',false)
@@ -902,6 +918,7 @@ function hud(v){
 }
 let nextDraw=0,nextHud=0,previous=null
 const oldPose={x:0,z:0,yaw:0}
+const oldWalk={walker:null,x:0,y:0,z:0,yaw:0,phase:0,turn:0,run:0,motion:0,age:0}
 function schedule(){
   cancelAnimationFrame(nextDraw)
   if(world.cpu){
@@ -922,6 +939,12 @@ function frame(now){
     const p=game.p
     oldPose.x=p.x;oldPose.z=p.z;oldPose.yaw=p.yaw
     previous=oldPose
+    const w=oldWalk.walker=game.walker
+    if(w){
+      oldWalk.x=w.x;oldWalk.y=w.y;oldWalk.z=w.z;oldWalk.yaw=w.yaw
+      oldWalk.phase=w.phase;oldWalk.turn=w.turn;oldWalk.run=w.run
+      oldWalk.motion=w.motion;oldWalk.age=w.age
+    }
     game.tick(1/60,keys);acc-=1/60
     if(updateBreak(game)){takeRest=true;acc=0;break}
   }
@@ -966,7 +989,7 @@ function frame(now){
   stereo.update(game.p,world.active,world.view===2)
   $('radio').classList.toggle('playing',stereo.playing&&!muted)
   if(graphics==='Auto'&&world.budget.sample(dt))world.resize()
-  const point=world.present(game,dt,previous,acc*60)
+  const point=world.present(game,dt,previous,acc*60,oldWalk)
   if(now>=nextHud){
     hud(point)
     nextHud=now+(compact?32:22)

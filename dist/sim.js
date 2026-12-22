@@ -167,6 +167,7 @@ function tickTraffic(game,dt){
     const inLane=across<2.02,nearLane=canHit&&across<=6
     for(let j=0;j<=last;j++){
       const c=list[j],next=list[j===last?0:j+1],u=c.u
+      c.prevX=c.x;c.prevZ=c.z;c.renderStep=time
       // The leading car may already have wrapped at the end of the road.
       let separation=(next.u-u)*side+span
       if(separation>=span)separation-=span

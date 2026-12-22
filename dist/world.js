@@ -6,6 +6,7 @@ import {strikeScene} from './strike.js'
 import {applyFitment} from './fitment.js'
 import {clearWashCamera,wash,showDirt} from './wash.js'
 import {walkingView} from './walking.js'
+import {placeTraffic,sampleWalker} from './presentation.js'
 import {insuranceFleet} from './insurance.js'
 import {towingScene} from './towing.js'
 import {showDamage} from './damage.js'
@@ -308,7 +309,7 @@ export class World{
     this.optics?.resize(W,H,high||!!this.photo)
     this.camera.aspect=w/h;this.camera.updateProjectionMatrix()
   }
-  traffic(game){
+  traffic(game,fraction=1){
     let p=game.walker||game.p,cars=game.cars,dmax=this.cpu?107:this.fast?164:196,near=this.queue
     near.length=0
     const angle=game.walker?.yaw??this.cameraYaw,sin=Math.sin(angle),cos=Math.cos(angle)
@@ -341,7 +342,7 @@ export class World{
         c.mesh=obj;this.scene.add(obj)
       }
       c.mesh.visible=true
-      c.mesh.position.set(c.x,.01,c.z)
+      placeTraffic(c.mesh.position,c,game.time,fraction)
       c.mesh.rotation.y=-c.yaw;c.mesh.userData.shade?.(c.yaw)
       c.mesh.userData.lod?.(Math.sqrt(c.ds)*(this.photo ? .45 : this.lodScale),this.cpu&&!this.photo)
       c.mesh.userData.brake(c.braking)
@@ -364,17 +365,19 @@ export class World{
     obj.userData.drive?.(p.speed,0,dt)
     obj.userData.brake?.(p.braking)
   }
-  present(game,dt,previous,fraction){
+  present(game,dt,previous,fraction,previousWalk){
     const p=game.p,{x,z,yaw}=p
-    if(!previous||game.hold||game.walker||game.washing||game.towing||
-        Math.abs(previous.x-x)+Math.abs(previous.z-z)>2)return this.draw(game,dt)
+    if(!previous)return this.draw(game,dt)
+    if(game.walker)return this.draw(game,dt,fraction,sampleWalker(game.walker,previousWalk,fraction))
+    if(game.hold||game.washing||game.towing||
+        Math.abs(previous.x-x)+Math.abs(previous.z-z)>2)return this.draw(game,dt,fraction)
     const k=1-clamp(fraction,0,1)
     p.x+=(previous.x-x)*k;p.z+=(previous.z-z)*k
     p.yaw+=wrap(previous.yaw-yaw)*k
-    try{return this.draw(game,dt)}
+    try{return this.draw(game,dt,fraction)}
     finally{p.x=x;p.z=z;p.yaw=yaw}
   }
-  draw(game,dt){
+  draw(game,dt,fraction=1,walkerPose){
     let p=game.p,cam=this.camera,hero=this.hero,yaw=p.yaw,wide=this.view===1,bonnet=this.view===2&&!game.hold&&!game.walker&&!game.washing&&!game.towing
     if(this.cameraYaw===null||bonnet||dt===0)this.cameraYaw=yaw
     this.cameraYaw+=wrap(yaw-this.cameraYaw)*(1-Math.exp(-8*dt))
@@ -389,7 +392,7 @@ export class World{
     this.showStrike(game)
     this.marshal(game,dt)
     useStudio(false)
-    this.trafficStep=dt;this.setStreet(game,this.door,this.lodScale);this.traffic(game);if(this.routeGroup.visible)this.guide(game)
+    this.trafficStep=dt;this.setStreet(game,this.door,this.lodScale);this.traffic(game,fraction);if(this.routeGroup.visible)this.guide(game)
     updateBlock(this.roadblock,game);this.rivalView(game)
     hero.visible=!bonnet
     hero.position.set(p.x,.012,p.z)
@@ -475,7 +478,7 @@ export class World{
       const framing=Math.max(1,1.54/cam.aspect)*r/Math.max(3,range)
       cam.fov=clamp(2*Math.atan(.286745*framing/zoom)*180/Math.PI,17,116)
     }
-    this.walkView(game,cam,dt)
+    this.walkView(game,cam,dt,walkerPose)
     this.insurance(game,dt)
     this.towing(game,cam,dt)
     if(game.washing){

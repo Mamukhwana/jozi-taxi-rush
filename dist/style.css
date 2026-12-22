@@ -98,7 +98,7 @@ body.play .circle:hover{background:#364557}
 #markerLabel{background:var(--gold);border-radius:6px;padding:4px 10px;font:normal 18px Cond;white-space:nowrap}
 #marker i{clip-path:polygon(0 0,50% 56%,100% 0,100% 44%,50% 100%,0 44%);height:21px;width:34px;background:var(--gold);margin-top:3px}
 .touch{display:none}
-@media(max-width:1050px){.keytips span:nth-last-child(-n+2){display:none}#info{left:auto;right:24px;transform:none;top:76px;padding:9px 0;font-size:19px}#info span{padding:0 11px}#toast{top:23%}}
+@media(max-width:1050px){#driveTips span:nth-last-child(-n+2){display:none}#info{left:auto;right:24px;transform:none;top:76px;padding:9px 0;font-size:19px}#info span{padding:0 11px}#toast{top:23%}}
 @media(max-aspect-ratio:1/1){
  .art{height:71%;background-position:72% center}
  .art:after{background:linear-gradient(0deg,#10151b 0%,#10151bcf 10%,transparent 47%,transparent 78%,#080e1770)}

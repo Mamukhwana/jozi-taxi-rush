@@ -9,7 +9,7 @@ import * as T from './three.module.js'
 // East is +X, north is -Z. The noon arc tilts towards the equator.
 export const sunPosition=new T.Vector3(-162,90,28)
 const solar=new T.Vector3(1,0,0)
-const skyTone=new T.Vector4()
+const skyTone=new T.Vector4(),stormSky={value:0}
 const tint={
   daylight:0xfff4de,sunset:0xff994c,dawn:0xffae68,moon:0xa2c0fb,
   zenith:0xc2ddff,rose:0xe4c2d7,dusk:0x839ede,ground:0xbcaea0,
@@ -26,6 +26,10 @@ export function sunDirection(minutes,out=new T.Vector3()){
 export function updateDaylight(world,game){
   const t=game.minutes,k=night.value=darkness(t)
   const {sun,fill,scene,renderer,optics}=world
+  const weatherState=game.weather?.update(game.time)
+  const cloud=stormSky.value=weatherState?.cloud??0
+  const mist=weatherState?.fog??0,glow=weatherState?.light??0
+  game.drawWeather?.(weatherState,!world.photo&&!world.cpu)
   sunDirection(t,solar)
   const rise=1-smooth(650,780,t)
   const gold=1-smooth(.085,.54-.125*rise,solar.y)
@@ -45,6 +49,12 @@ export function updateDaylight(world,game){
   fill.intensity=1.72+.10*gold-.99*k
   scene.fog.color.copy(tint.haze).lerp(rise>.5?tint.pink:tint.saffron,twilight).lerp(tint.night,k)
   scene.fog.density=world.cpu?.0057:.00252+.00087*k+.00049*twilight
+  if(cloud||mist||glow){
+    sun.intensity*=1-cloud*.66
+    fill.intensity*=1-cloud*.24
+    fill.intensity+=glow*.45
+    scene.fog.density*=1+mist*.85
+  }
   if(world.cpu){
     // Avoid continuous re-bakes of the CPU fog lookup table.
     const col=scene.fog.color
@@ -65,11 +75,11 @@ export function updateDaylight(world,game){
 
 export function sky(scene,photo){
   const sphere=new T.Mesh(new T.SphereGeometry(1370,48,24),new T.ShaderMaterial({
-    side:T.BackSide,depthWrite:false,uniforms:{night,photo:{value:photo},sunDir:{value:solar},weather:{value:skyTone}},
+    side:T.BackSide,depthWrite:false,uniforms:{night,photo:{value:photo},sunDir:{value:solar},weather:{value:skyTone},stormSky},
     vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`varying vec3 v;
     uniform sampler2D photo;uniform vec3 sunDir;uniform float night;
-    uniform vec4 weather;
+    uniform vec4 weather;uniform float stormSky;
     float starHash(vec2 c){
       vec3 r=fract(c.xyx*vec3(.1031,.1030,.0973));
       r+=dot(r,r.yzx+33.33);
@@ -120,6 +130,7 @@ export function sky(scene,photo){
       colour+=night*warm*(tint*.30+.13*air*rose);
       float disc=smoothstep(.999935,.999982,mu);
       colour+=weather.w*(source*(1.53*pow(m,1430.))+vec3(15.,10.,4.)*disc);
+      colour=mix(colour,vec3(.35,.44,.53)*(1.-night*.87),stormSky*.72);
       gl_FragColor=vec4(colour,1.);
     }`
   }))

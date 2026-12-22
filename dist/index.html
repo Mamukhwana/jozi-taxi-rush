@@ -87,7 +87,8 @@
  <div id="prompt" hidden><div id="msg"></div><button type="button" id="pickup" hidden>Pick up</button><div class="progress"><i></i></div></div>
  <button id="mini" aria-label="Open route map"><canvas width="420" height="420" id="gps"></canvas><b id="roadName"></b></button>
  <div id="instruments"><div class="dial"><svg viewBox="0 0 180 162"><path class="scale" d="M30 144A78 78 0 1 1 150 144" pathLength="100"/><path id="arc" d="M30 144A78 78 0 1 1 150 144" pathLength="100"/></svg><div id="speed">0</div><div class="unit">KM/H</div><i id="gear">N</i></div></div>
- <div class="keytips"><span><kbd>W A S D</kbd> Drive</span><span><kbd>Space</kbd> Brake</span><span><kbd>H</kbd> Horn</span><span><kbd>C</kbd> Camera</span><span><kbd>B</kbd> Music</span><span><kbd>X</kbd> Pick up</span><span><kbd>E</kbd> Exit taxi</span></div>
+ <div id="driveTips" class="keytips"><span><kbd>W A S D</kbd> Drive</span><span><kbd>Space</kbd> Brake</span><span><kbd>H</kbd> Horn</span><span><kbd>C</kbd> Camera</span><span><kbd>B</kbd> Music</span><span><kbd>X</kbd> Pick up</span><span><kbd>E</kbd> Exit taxi</span></div>
+ <div id="walkTips" class="keytips" hidden><span><kbd>W A S D</kbd> Walk</span><span><kbd>Space</kbd> Run</span><span><kbd>E</kbd> Enter taxi</span></div>
  <div class="touch" id="steering"><button data-drive="left" aria-label="Left"><svg style="transform:rotate(-90deg)"><use href="#go"/></svg></button><button data-drive="right" aria-label="Right"><svg style="transform:rotate(90deg)"><use href="#go"/></svg></button></div>
  <div class="touch" id="pedals"><button data-drive="horn" aria-label="Horn"><svg><use href="#horn"/></svg></button><button data-drive="brake" id="run" hidden>Run</button><button data-drive="down">Brake</button><button data-drive="up">Gas</button></div>
 </div>

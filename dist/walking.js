@@ -345,9 +345,9 @@ function armFraction(w,dx,dz,list){
 export function walkingView(scene,cpu=false){
   let state=null,driver=null,angle=0,zoom=1,base=0
   let local
-  return function update(game,cam,dt){
-    const w=game.walker
-    if(!w){
+  return function update(game,cam,dt,pose){
+    const walker=game.walker,w=pose||walker
+    if(!walker){
       if(driver)driver.actor.visible=false
       state=null
       return
@@ -367,8 +367,8 @@ export function walkingView(scene,cpu=false){
       driver=driverRig(cpu)
       scene.add(driver.actor)
     }
-    const reset=state!==w||!(dt>0)
-    state=w
+    const reset=state!==walker||!(dt>0)
+    state=walker
     angle=reset?w.yaw:angle+wrap(w.yaw-angle)*(1-Math.exp(-13*dt))
     const s=Math.sin(angle),c=Math.cos(angle)
     const back=3.775+.42*w.run,offset=.526*w.side
